@@ -1,11 +1,16 @@
+import '../../core/widgets/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../providers/session_provider.dart';
 import '../../providers/stats_provider.dart';
+import '../../providers/habit_provider.dart';
+import '../habits/habits_screen.dart';
+import 'dart:async';
 import '../../core/constants/app_constants.dart';
 import '../../services/local_storage_service.dart';
 import '../../services/auth_service.dart';
+import '../../models/habit.dart';
 import 'home_skeleton.dart';
 import '../settings/settings_screen.dart';
 import '../stats/stats_screen.dart';
@@ -13,7 +18,6 @@ import '../active_session/active_session_screen.dart';
 import '../../core/utils/app_routes.dart';
 import '../../core/utils/haptics.dart';
 import '../../core/utils/widget_helper.dart';
-import '../../core/utils/platform_channel_helper.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -22,9 +26,13 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  Timer? _habitTimer;
+  final Set<String> _habitAttempted =
+      {}; // '<id>-<day>' already tried, so a failure can't loop
   ValueNotifier<int>? _duration;
   int _currentIndex = 0;
+  bool _openEnded = false; // no time limit; session counts up
   int _statsTabIndex = 0;
 
   bool _isMainNavExpandedInStats = false;
@@ -38,15 +46,71 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadUserPreferences();
-    
+
     // Listen to changes reactively to capture widget launches on both cold and warm starts
     context.read<SessionProvider>().addListener(_onSessionProviderChanged);
-    
+    context.read<HabitProvider>().addListener(_checkHabits);
+    WidgetsBinding.instance.addObserver(this);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _checkPendingWidgetLaunch();
+        _checkHabits();
       }
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The habit alarm brings the app forward; this is where the due habit actually starts.
+    if (state == AppLifecycleState.resumed) _checkHabits();
+  }
+
+  /// Starts the session for a habit whose window is open, else arms a timer for the next boundary.
+  void _checkHabits() {
+    _habitTimer?.cancel();
+    if (!mounted) return;
+    final session = context.read<SessionProvider>();
+    final habits = context.read<HabitProvider>();
+    final now = DateTime.now();
+
+    final due = session.isSessionActive || session.isLocking
+        ? null
+        : habits.dueHabit(now);
+    final key = due == null ? '' : '${due.id}-${Habit.dayKey(now)}';
+    if (due != null && _habitAttempted.add(key)) {
+      // Late arrival gets only the remaining time. ponytail: rounded up to whole minutes.
+      final seconds = due.windowEnd(now).difference(now).inSeconds;
+      final minutes = (seconds / 60).ceil().clamp(1, due.durationMinutes);
+      session
+          .startSession(
+            minutes,
+            context,
+            habitId: due.id,
+            lock: due.lockEnabled,
+            blockReels: due.blockReels,
+          )
+          .then((r) {
+            if (r == SessionStartResult.lockTaskFailed && mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Could not start habit session. Grant the permission that just opened, then reopen Blockit.',
+                  ),
+                ),
+              );
+            }
+          });
+      return;
+    }
+
+    final next = habits.nextBoundary(now);
+    if (next != null) {
+      _habitTimer = Timer(
+        next.difference(now) + const Duration(seconds: 1),
+        _checkHabits,
+      );
+    }
   }
 
   @override
@@ -54,6 +118,11 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       context.read<SessionProvider>().removeListener(_onSessionProviderChanged);
     } catch (_) {}
+    try {
+      context.read<HabitProvider>().removeListener(_checkHabits);
+    } catch (_) {}
+    WidgetsBinding.instance.removeObserver(this);
+    _habitTimer?.cancel();
     _wheelController?.dispose();
     _duration?.dispose();
     super.dispose();
@@ -83,10 +152,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (result == SessionStartResult.lockTaskFailed) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Could not start focus lock. Enable Device Admin and try again.'),
-          action: SnackBarAction(
-            label: 'ENABLE',
-            onPressed: PlatformChannelHelper.openDeviceAdminSettings,
+          content: const Text(
+            'Could not start focus lock. Grant the permission that just opened, then try again.',
           ),
         ),
       );
@@ -115,7 +182,9 @@ class _HomeScreenState extends State<HomeScreen> {
           _transitionCompleted = true;
         });
       }
-      ModalRoute.of(context)?.animation?.removeStatusListener(_handleAnimationStatus);
+      ModalRoute.of(
+        context,
+      )?.animation?.removeStatusListener(_handleAnimationStatus);
     }
   }
 
@@ -146,6 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _updateDuration(int newDuration) {
     final notifier = _duration;
     if (notifier == null) return;
+    if (_openEnded) setState(() => _openEnded = false);
     if (notifier.value == newDuration) return;
     notifier.value = newDuration;
     Haptics.selection();
@@ -174,7 +244,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     // Skeleton until prefs are loaded and the route transition has finished,
     // so the heavy first build doesn't compete with the fade-in animation.
-    final ready = !_isLoadingPrefs &&
+    final ready =
+        !_isLoadingPrefs &&
         _wheelController != null &&
         _duration != null &&
         _transitionCompleted;
@@ -182,7 +253,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
       child: ready
-          ? KeyedSubtree(key: const ValueKey('home'), child: _buildHome(context))
+          ? KeyedSubtree(
+              key: const ValueKey('home'),
+              child: _buildHome(context),
+            )
           : const HomeSkeleton(key: ValueKey('skeleton')),
     );
   }
@@ -190,120 +264,117 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildHome(BuildContext context) {
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
-    return Scaffold(
-      backgroundColor: AppConstants.backgroundColor,
-      body: Stack(
-        children: [
-          if (isLandscape)
-            Positioned.fill(
-              child: SafeArea(
-                child: Row(
-                  children: [
-                    _buildLandscapeRail(),
-                    Expanded(child: _buildPages()),
-                  ],
-                ),
-              ),
-            )
-          else
-            Positioned.fill(
-              child: _buildPages(),
-            ),
-          if (!isLandscape) Positioned(
-            left: 16,
-            right: 16,
-            bottom: 10,
-            child: SafeArea(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+    // Back from the Stats tab returns to the timer tab instead of exiting.
+    return PopScope(
+      canPop: _currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _currentIndex = 0);
+      },
+      child: Scaffold(
+        backgroundColor: AppConstants.backgroundColor,
+        body: Stack(
+          children: [
+            if (isLandscape)
+              Positioned.fill(
+                child: SafeArea(
+                  child: Row(
                     children: [
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeOutCubic,
-                        child: _currentIndex == 1
-                            ? Padding(
-                                padding: const EdgeInsets.only(right: 12.0),
-                                child: _buildStatsSubNavPill(),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeOutCubic,
-                        child: _buildFloatingNavPill(),
-                      ),
+                      _buildLandscapeRail(),
+                      Expanded(child: _buildPages()),
                     ],
                   ),
-                  if (_currentIndex == 0) _buildPlayButton(_duration!),
-                ],
+                ),
+              )
+            else
+              Positioned.fill(child: _buildPages()),
+            if (!isLandscape)
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 10,
+                child: SafeArea(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AnimatedSize(
+                            duration: const Duration(milliseconds: 350),
+                            curve: Curves.easeOutCubic,
+                            child: _currentIndex == 1
+                                ? Padding(
+                                    padding: const EdgeInsets.only(right: 12.0),
+                                    child: _buildStatsSubNavPill(),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                          AnimatedSize(
+                            duration: const Duration(milliseconds: 350),
+                            curve: Curves.easeOutCubic,
+                            child: _buildFloatingNavPill(),
+                          ),
+                        ],
+                      ),
+                      if (_currentIndex == 0) _buildPlayButton(_duration!),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
 
-          // FULL SCREEN INITIALIZATION OVERLAY
-          if (context.watch<SessionProvider>().isLocking)
-            Positioned.fill(
-              child: Container(
-                color: Colors.black.withOpacity(0.88),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(
-                        color: AppConstants.primaryAccent,
-                        strokeWidth: 4,
-                      ),
-                      const SizedBox(height: 28),
-                      const Text(
-                        "Starting focus session...",
-                        style: TextStyle(
-                          color: AppConstants.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
+            // FULL SCREEN INITIALIZATION OVERLAY
+            if (context.watch<SessionProvider>().isLocking)
+              Positioned.fill(
+                child: Container(
+                  color: Colors.black.withOpacity(0.88),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CircularProgressIndicator(
+                          color: AppConstants.primaryAccent,
+                          strokeWidth: 4,
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        "Engaging native distraction shield",
-                        style: TextStyle(
-                          color: AppConstants.textMuted,
-                          fontSize: 13,
+                        const SizedBox(height: 28),
+                        const Text(
+                          "Starting focus session...",
+                          style: TextStyle(
+                            color: AppConstants.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        const Text(
+                          "Engaging native distraction shield",
+                          style: TextStyle(
+                            color: AppConstants.textMuted,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildPages() {
-    return IndexedStack(
-              index: _currentIndex,
-              children: [
-                _buildHomeContent(context),
-                _transitionCompleted
-                    ? RepaintBoundary(
-                        child: StatsScreen(currentTab: _statsTabIndex),
-                      )
-                    : const Scaffold(
-                        backgroundColor: AppConstants.backgroundColor,
-                      ),
-                _transitionCompleted
-                    ? const RepaintBoundary(child: SettingsScreen())
-                    : const Scaffold(
-                        backgroundColor: AppConstants.backgroundColor,
-                      ),
-              ],
-            );
+    return FadeIndexedStack(
+      index: _currentIndex,
+      children: [
+        () => _buildHomeContent(context),
+        () => RepaintBoundary(child: StatsScreen(currentTab: _statsTabIndex)),
+        () => const RepaintBoundary(child: SettingsScreen()),
+        () => const RepaintBoundary(child: HabitsScreen()),
+      ],
+    );
   }
 
   // Landscape: vertical nav rail on the left (mirrors the portrait pill,
@@ -318,7 +389,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 4),
             _buildRailStatsTab(2, Icons.history_rounded),
             const SizedBox(height: 8),
-            GestureDetector(
+            Pressable(
               onTap: () => setState(() => _isMainNavExpandedInStats = true),
               child: Container(
                 padding: const EdgeInsets.all(12),
@@ -336,6 +407,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ]
         : [
             _buildNavItem(0, Icons.timer_rounded),
+            const SizedBox(height: 4),
+            _buildNavItem(3, Icons.checklist_rounded),
             const SizedBox(height: 4),
             _buildNavItem(1, Icons.show_chart_rounded),
             const SizedBox(height: 4),
@@ -371,7 +444,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildRailStatsTab(int index, IconData icon) {
     final isSelected = _statsTabIndex == index;
-    return GestureDetector(
+    return Pressable(
       onTap: () => setState(() => _statsTabIndex = index),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
@@ -392,7 +465,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildStatsSubNavPill() {
     bool isExpanded = _currentIndex == 1 && !_isMainNavExpandedInStats;
 
-    return GestureDetector(
+    return Pressable(
       onTap: () {
         if (!isExpanded) setState(() => _isMainNavExpandedInStats = false);
       },
@@ -444,7 +517,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildStatsTabItem(int index, String label) {
     final isSelected = _statsTabIndex == index;
-    return GestureDetector(
+    return Pressable(
       onTap: () => setState(() => _statsTabIndex = index),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
@@ -469,7 +542,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildFloatingNavPill() {
     bool isExpanded = _currentIndex != 1 || _isMainNavExpandedInStats;
 
-    return GestureDetector(
+    return Pressable(
       onTap: () {
         if (!isExpanded) setState(() => _isMainNavExpandedInStats = true);
       },
@@ -495,6 +568,8 @@ class _HomeScreenState extends State<HomeScreen> {
             children: isExpanded
                 ? [
                     _buildNavItem(0, Icons.timer_rounded),
+                    const SizedBox(width: 4),
+                    _buildNavItem(3, Icons.checklist_rounded),
                     const SizedBox(width: 4),
                     _buildNavItem(1, Icons.show_chart_rounded),
                     const SizedBox(width: 4),
@@ -523,7 +598,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildNavItem(int index, IconData icon) {
     final isSelected = _currentIndex == index;
-    return GestureDetector(
+    return Pressable(
       onTap: () {
         if (_currentIndex != index) Haptics.selection();
         setState(() {
@@ -548,7 +623,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHomeContent(BuildContext context) {
-    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+    final isLandscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
 
     return SafeArea(
       bottom: false,
@@ -616,64 +692,71 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildAccountAvatar() {
     return StreamBuilder<User?>(
-          stream: _authService.authStateChanges,
-          builder: (context, snapshot) {
-            final user = snapshot.data;
-            final isLoggedIn = user != null;
+      stream: _authService.authStateChanges,
+      builder: (context, snapshot) {
+        final user = snapshot.data;
+        final isLoggedIn = user != null;
 
-            return GestureDetector(
-              onTap: () async {
-                if (isLoggedIn) {
-                  _showLogoutDialog(user);
-                } else {
-                  final navigator = Navigator.of(context);
-                  showDialog(
-                    context: context,
-                    barrierDismissible: false,
-                    builder: (_) => const Center(
-                      child: CircularProgressIndicator(
-                        color: AppConstants.primaryAccent,
-                      ),
-                    ),
+        return Pressable(
+          onTap: () async {
+            if (isLoggedIn) {
+              _showLogoutDialog(user);
+            } else {
+              final navigator = Navigator.of(context);
+              showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) => const Center(
+                  child: CircularProgressIndicator(
+                    color: AppConstants.primaryAccent,
+                  ),
+                ),
+              );
+              try {
+                final credential = await _authService.signInWithGoogle();
+                if (credential?.user != null && mounted) {
+                  await context.read<StatsProvider>().loginAndSync(
+                    credential!.user!.uid,
                   );
-                  try {
-                    final credential = await _authService.signInWithGoogle();
-                    if (credential?.user != null && mounted) {
-                      await context.read<StatsProvider>().loginAndSync(
-                        credential!.user!.uid,
-                      );
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sync Error: $e')));
-                    }
-                  } finally {
-                    if (navigator.canPop()) navigator.pop();
+                  if (mounted) {
+                    await context.read<HabitProvider>().syncWithCloud(
+                      credential.user!.uid,
+                    );
                   }
                 }
-              },
-              child: isLoggedIn && user.photoURL != null
-                  ? CircleAvatar(
-                      radius: 18,
-                      backgroundColor: AppConstants.borderColor,
-                      backgroundImage: NetworkImage(user.photoURL!),
-                    )
-                  : Container(
-                      width: 36,
-                      height: 36,
-                      decoration: const BoxDecoration(
-                        color: AppConstants.primaryAccent,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.person,
-                        color: AppConstants.textDark,
-                        size: 20,
-                      ),
-                    ),
-            );
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text('Sync Error: $e')));
+                }
+              } finally {
+                if (navigator.canPop()) navigator.pop();
+              }
+            }
           },
+          child: isLoggedIn && user.photoURL != null
+              ? CircleAvatar(
+                  radius: 18,
+                  backgroundColor: AppConstants.borderColor,
+                  backgroundImage: NetworkImage(user.photoURL!),
+                )
+              : Container(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(
+                    color: AppConstants.primaryAccent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.person,
+                    color: AppConstants.textDark,
+                    size: 20,
+                  ),
+                ),
         );
+      },
+    );
   }
 
   Widget _buildTopBar() {
@@ -744,6 +827,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 await _authService.signOut();
                 if (mounted) {
                   await context.read<StatsProvider>().clearLocalAndMemory();
+                  if (mounted) await context.read<HabitProvider>().clearLocal();
                 }
               } finally {
                 if (navigator.canPop()) navigator.pop();
@@ -763,6 +847,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final hours = (selectedMinutes ~/ 60).toString().padLeft(2, '0');
     final minutes = (selectedMinutes % 60).toString().padLeft(2, '0');
     double alignY = 1.0 - ((selectedMinutes / 180).clamp(0.0, 1.0) * 2.0);
+    final digitColor = _openEnded ? Colors.white12 : _accentColor;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
@@ -772,106 +857,161 @@ class _HomeScreenState extends State<HomeScreen> {
         color: AppConstants.cardColor,
         borderRadius: BorderRadius.circular(28),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: [
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 300),
-                    style: TextStyle(
-                      fontSize: isLandscape ? 70 : 100,
-                      fontWeight: FontWeight.w900,
-                      color: _accentColor,
-                      height: 0.85,
-                      letterSpacing: -4,
-                    ),
-                    child: Text(hours),
-                  ),
-                ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 300),
-                    style: TextStyle(
-                      fontSize: isLandscape ? 70 : 100,
-                      fontWeight: FontWeight.w900,
-                      color: _accentColor,
-                      height: 0.85,
-                      letterSpacing: -4,
-                    ),
-                    child: Text(minutes),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(
-            width: isLandscape ? 150 : 140,
-            child: Stack(
-              children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: List.generate(isLandscape ? 9 : 13, (index) {
-                      int markerMinute = (isLandscape ? 8 - index : 12 - index) * 15;
-                      bool isLong = markerMinute % 60 == 0;
-                      bool isActive = markerMinute <= selectedMinutes;
-                      return AnimatedContainer(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AnimatedDefaultTextStyle(
                         duration: const Duration(milliseconds: 300),
-                        width: isLong ? 12 : 6,
-                        height: 2,
-                        decoration: BoxDecoration(
-                          color: isActive ? _accentColor : Colors.white24,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-                AnimatedAlign(
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeOut,
-                  alignment: Alignment(1.0, alignY),
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 18),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isLandscape ? 10 : 14,
-                        vertical: isLandscape ? 8 : 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _accentColor,
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(12),
-                          bottomLeft: Radius.circular(12),
-                          topRight: Radius.circular(24),
-                          bottomRight: Radius.circular(24),
-                        ),
-                      ),
-                      child: Text(
-                        _difficultyLabelFor(selectedMinutes),
                         style: TextStyle(
-                          color: AppConstants.textDark,
-                          fontWeight: FontWeight.w800,
-                          fontSize: isLandscape ? 12 : 14,
+                          fontSize: isLandscape ? 70 : 100,
+                          fontWeight: FontWeight.w900,
+                          color: digitColor,
+                          height: 0.85,
+                          letterSpacing: -4,
+                        ),
+                        child: Text(hours),
+                      ),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 300),
+                        style: TextStyle(
+                          fontSize: isLandscape ? 70 : 100,
+                          fontWeight: FontWeight.w900,
+                          color: digitColor,
+                          height: 0.85,
+                          letterSpacing: -4,
+                        ),
+                        child: Text(minutes),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: isLandscape ? 150 : 140,
+                child: Stack(
+                  children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: List.generate(isLandscape ? 9 : 13, (index) {
+                          int markerMinute =
+                              (isLandscape ? 8 - index : 12 - index) * 15;
+                          bool isLong = markerMinute % 60 == 0;
+                          bool isActive =
+                              !_openEnded && markerMinute <= selectedMinutes;
+                          return AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
+                            width: isLong ? 12 : 6,
+                            height: 2,
+                            decoration: BoxDecoration(
+                              color: isActive ? _accentColor : Colors.white24,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    AnimatedAlign(
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOut,
+                      alignment: Alignment(1.0, alignY),
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 18),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isLandscape ? 10 : 14,
+                            vertical: isLandscape ? 8 : 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _openEnded ? Colors.white12 : _accentColor,
+                            borderRadius: const BorderRadius.only(
+                              topLeft: Radius.circular(12),
+                              bottomLeft: Radius.circular(12),
+                              topRight: Radius.circular(24),
+                              bottomRight: Radius.circular(24),
+                            ),
+                          ),
+                          child: Text(
+                            _openEnded
+                                ? 'NO LIMIT'
+                                : _difficultyLabelFor(selectedMinutes),
+                            style: TextStyle(
+                              color: _openEnded
+                                  ? AppConstants.textMuted
+                                  : AppConstants.textDark,
+                              fontWeight: FontWeight.w800,
+                              fontSize: isLandscape ? 12 : 14,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
+          Positioned(top: 0, left: 0, child: _buildOpenEndedToggle()),
         ],
+      ),
+    );
+  }
+
+  Widget _buildOpenEndedToggle() {
+    return Pressable(
+      onTap: () {
+        Haptics.selection();
+        setState(() => _openEnded = !_openEnded);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: _openEnded ? _accentColor : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: _openEnded ? _accentColor : AppConstants.borderColor,
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.all_inclusive_rounded,
+              size: 16,
+              color: _openEnded
+                  ? AppConstants.textDark
+                  : AppConstants.textMuted,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              'Open',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: _openEnded
+                    ? AppConstants.textDark
+                    : AppConstants.textMuted,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -917,7 +1057,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _presetCard(int minutes, String label, int selectedMinutes) {
-    return GestureDetector(
+    return Pressable(
       onTap: () {
         if (_currentIndex != 0) setState(() => _currentIndex = 0);
         _updateDuration(minutes);
@@ -925,7 +1065,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         decoration: BoxDecoration(
-          color: selectedMinutes == minutes
+          color: (!_openEnded && selectedMinutes == minutes)
               ? _accentColor
               : AppConstants.cardColor,
           borderRadius: BorderRadius.circular(20),
@@ -939,7 +1079,7 @@ class _HomeScreenState extends State<HomeScreen> {
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w700,
-                color: selectedMinutes == minutes
+                color: (!_openEnded && selectedMinutes == minutes)
                     ? AppConstants.textDark
                     : AppConstants.textPrimary,
                 height: 1.1,
@@ -965,40 +1105,52 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                ListWheelScrollView.useDelegate(
-                  controller: _wheelController,
-                  itemExtent: 14,
-                  perspective: 0.005,
-                  diameterRatio: 2.5,
-                  physics: const FixedExtentScrollPhysics(),
-                  onSelectedItemChanged: (index) {
-                    final newDuration = index + 1;
-                    final notifier = _duration;
-                    if (notifier == null) return;
-                    if (notifier.value != newDuration) {
-                      notifier.value = newDuration;
-                      Haptics.selection();
-                      LocalStorageService.saveLastSelectedDuration(newDuration);
-                      WidgetHelper.updateWidgetDuration(newDuration);
+                // Only a user drag leaves open-ended mode; in-flight animations
+                // and flings keep firing onSelectedItemChanged and must not.
+                NotificationListener<ScrollStartNotification>(
+                  onNotification: (n) {
+                    if (n.dragDetails != null && _openEnded) {
+                      setState(() => _openEnded = false);
                     }
+                    return false;
                   },
-                  childDelegate: ListWheelChildBuilderDelegate(
-                    builder: (context, index) {
-                      bool isAccentIndicator = (index + 1) % 15 == 0;
-                      return Center(
-                        child: Container(
-                          width: isAccentIndicator ? 28 : 16,
-                          height: 3,
-                          decoration: BoxDecoration(
-                            color: isAccentIndicator
-                                ? AppConstants.primaryAccent
-                                : Colors.white24,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      );
+                  child: ListWheelScrollView.useDelegate(
+                    controller: _wheelController,
+                    itemExtent: 14,
+                    perspective: 0.005,
+                    diameterRatio: 2.5,
+                    physics: const FixedExtentScrollPhysics(),
+                    onSelectedItemChanged: (index) {
+                      final newDuration = index + 1;
+                      final notifier = _duration;
+                      if (notifier == null) return;
+                      if (notifier.value != newDuration) {
+                        notifier.value = newDuration;
+                        Haptics.selection();
+                        LocalStorageService.saveLastSelectedDuration(
+                          newDuration,
+                        );
+                        WidgetHelper.updateWidgetDuration(newDuration);
+                      }
                     },
-                    childCount: 180,
+                    childDelegate: ListWheelChildBuilderDelegate(
+                      builder: (context, index) {
+                        bool isAccentIndicator = (index + 1) % 15 == 0;
+                        return Center(
+                          child: Container(
+                            width: isAccentIndicator ? 28 : 16,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: isAccentIndicator
+                                  ? AppConstants.primaryAccent
+                                  : Colors.white24,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        );
+                      },
+                      childCount: 180,
+                    ),
                   ),
                 ),
                 IgnorePointer(
@@ -1104,13 +1256,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return Selector<SessionProvider, bool>(
       selector: (context, provider) => provider.isLocking,
       builder: (context, isLocking, child) {
-        return GestureDetector(
+        return Pressable(
           onTap: () async {
             if (!isLocking) {
               Haptics.light();
               final sessionProvider = context.read<SessionProvider>();
               final result = await sessionProvider.startSession(
-                duration.value,
+                _openEnded ? 0 : duration.value,
                 context,
               );
 
@@ -1119,7 +1271,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('A session is already active.')),
                 );
-                Navigator.of(context).push(AppRoutes.fadeSlide(const ActiveSessionScreen()));
+                Navigator.of(
+                  context,
+                ).push(AppRoutes.fadeSlide(const ActiveSessionScreen()));
                 return;
               }
 
@@ -1128,7 +1282,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text(
-                      'Could not start focus lock. Enable Device Admin in Settings and try again.',
+                      'Could not start focus lock. Grant the permission that just opened, then try again.',
                     ),
                   ),
                 );
@@ -1172,5 +1326,4 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     );
   }
-
 }
