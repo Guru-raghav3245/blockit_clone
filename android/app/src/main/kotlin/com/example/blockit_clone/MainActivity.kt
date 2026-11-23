@@ -21,6 +21,32 @@ class MainActivity : FlutterActivity() {
     private val BATTERY_STREAM_CHANNEL = "com.blockit/battery_stream"
     private val NOTIFICATION_STREAM_CHANNEL = "com.blockit/notifications"
 
+    // Habit alarm launches carry habit_start: show over the lock screen and wake the display.
+    private fun applyHabitStart(intent: Intent?) {
+        if (android.os.Build.VERSION.SDK_INT >= 27 && intent?.getBooleanExtra("habit_start", false) == true) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        applyHabitStart(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        applyHabitStart(intent)
+    }
+
+    override fun onStop() {
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(false)
+            setTurnScreenOn(false)
+        }
+        super.onStop()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
@@ -52,6 +78,39 @@ class MainActivity : FlutterActivity() {
                     BlockitAccessibilityService.isGeneralBlockingEnabled = false
                     BlockitNotificationListenerService.setSessionActive(false)
                     stopService(Intent(this, LockService::class.java))
+                    result.success(true)
+                }
+                "rescheduleHabitAlarms" -> {
+                    HabitAlarms.scheduleAll(this)
+                    TimerWidgetProvider.refresh(this)
+                    result.success(true)
+                }
+                "cancelHabitNudge" -> {
+                    // Session already running: drop today's "Are you there?" nudge.
+                    val id = call.argument<String>("id") ?: ""
+                    (getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).cancel(
+                        android.app.PendingIntent.getBroadcast(this, id.hashCode() * 3 + HabitAlarms.NUDGE,
+                            Intent(this, HabitAlarmReceiver::class.java),
+                            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+                    result.success(true)
+                }
+                "cancelHabitAlarm" -> {
+                    HabitAlarms.cancel(this, call.argument<String>("id") ?: "")
+                    result.success(true)
+                }
+                "isOverlayGranted" -> result.success(Settings.canDrawOverlays(this))
+                "openOverlaySettings" -> {
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:$packageName")))
+                    result.success(true)
+                }
+                "isPostNotificationsGranted" -> result.success(
+                    android.os.Build.VERSION.SDK_INT < 33 ||
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                        android.content.pm.PackageManager.PERMISSION_GRANTED)
+                "requestPostNotifications" -> {
+                    if (android.os.Build.VERSION.SDK_INT >= 33)
+                        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
                     result.success(true)
                 }
                 "isDeviceAdminActive" -> {

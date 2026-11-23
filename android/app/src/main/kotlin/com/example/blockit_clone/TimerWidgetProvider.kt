@@ -21,6 +21,13 @@ class TimerWidgetProvider : HomeWidgetProvider() {
         const val ACTION_INCREMENT = "com.example.blockit_clone.ACTION_INCREMENT"
         const val ACTION_DECREMENT = "com.example.blockit_clone.ACTION_DECREMENT"
         const val ACTION_TOGGLE_REELS = "com.example.blockit_clone.ACTION_TOGGLE_REELS"
+
+        /** Re-render every widget (e.g. after habits changed). */
+        fun refresh(context: Context) {
+            val mgr = AppWidgetManager.getInstance(context)
+            val ids = mgr.getAppWidgetIds(ComponentName(context, TimerWidgetProvider::class.java))
+            if (ids.isNotEmpty()) TimerWidgetProvider().onUpdate(context, mgr, ids, HomeWidgetPlugin.getData(context))
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -102,6 +109,11 @@ class TimerWidgetProvider : HomeWidgetProvider() {
             // Reveal control switch if stretched and extended beyond its base 2x2 grid cell boundaries
             val showReelsControl = !isShortWidget && (minHeight >= 105 || minWidth >= 170)
             views.setViewVisibility(R.id.layout_widget_reels, if (showReelsControl) View.VISIBLE else View.GONE)
+
+            val habitLine = HabitAlarms.widgetLabel(context)
+            views.setTextViewText(R.id.txt_widget_habit, habitLine)
+            views.setViewVisibility(R.id.txt_widget_habit,
+                if (isShortWidget || habitLine.isEmpty()) View.GONE else View.VISIBLE)
 
             val minutes = widgetData.getInt("widget_selected_duration", 15)
             views.setTextViewText(R.id.txt_widget_duration, "${minutes}m")
