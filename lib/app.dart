@@ -4,6 +4,7 @@ import 'package:home_widget/home_widget.dart';
 import 'core/theme/app_theme.dart';
 import 'providers/session_provider.dart';
 import 'providers/stats_provider.dart';
+import 'providers/habit_provider.dart';
 import 'features/splash/splash_screen.dart';
 
 class BlockitApp extends StatelessWidget {
@@ -15,6 +16,7 @@ class BlockitApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => SessionProvider()),
         ChangeNotifierProvider(create: (_) => StatsProvider()),
+        ChangeNotifierProvider(create: (_) => HabitProvider()..load()),
       ],
       child: MaterialApp(
         title: 'blockit',

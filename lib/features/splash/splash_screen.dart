@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
 import '../../providers/stats_provider.dart';
+import '../../providers/habit_provider.dart';
 import '../home/home_screen.dart';
 import '../../core/utils/app_routes.dart';
 
@@ -14,7 +15,8 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
   final double _loadingProgress = 0.0;
@@ -23,7 +25,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    
+
     // Set up subtle breathing animation for the logo icon
     _animationController = AnimationController(
       vsync: this,
@@ -46,7 +48,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       final user = FirebaseAuth.instance.currentUser;
       // ponytail: a session finishing mid-sync could be overwritten by the
       // merge; serialize via a queue in StatsProvider if that ever shows up.
-      if (user != null) unawaited(stats.loginAndSync(user.uid));
+      if (user != null) {
+        unawaited(stats.loginAndSync(user.uid));
+        unawaited(context.read<HabitProvider>().syncWithCloud(user.uid));
+      }
 
       if (mounted) {
         Navigator.pushReplacement(
@@ -74,7 +79,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppConstants.backgroundColor, // Replicates warm charcoal theme
+      backgroundColor:
+          AppConstants.backgroundColor, // Replicates warm charcoal theme
       body: SafeArea(
         child: Center(
           child: Column(

@@ -31,4 +31,5 @@ class AppConstants {
   static const String keyLastSelectedDuration = 'last_selected_duration';
   static const String keyLastStatsFilter = 'last_stats_filter';
   static const String keyHapticsEnabled = 'haptics_enabled';
+  static const String keyHabits = 'habits_list';
 }

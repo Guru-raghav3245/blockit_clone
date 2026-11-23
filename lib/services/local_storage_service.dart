@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/freedom_session.dart';
+import '../models/habit.dart';
 import '../models/reels_free_time_record.dart';
 import '../core/constants/app_constants.dart';
 
@@ -160,5 +161,22 @@ class LocalStorageService {
     await prefs.remove(AppConstants.keyParachutesUsed);
     await prefs.remove(AppConstants.keySessionsList);
     await prefs.remove(keyReelsFreeTimeList);
+  }
+
+  // ================== HABITS ==================
+
+  static Future<List<Habit>> getHabits() async {
+    final prefs = await _prefs;
+    final list =
+        jsonDecode(prefs.getString(AppConstants.keyHabits) ?? '[]') as List;
+    return list.map((j) => Habit.fromJson(j)).toList();
+  }
+
+  static Future<void> saveHabits(List<Habit> habits) async {
+    final prefs = await _prefs;
+    await prefs.setString(
+      AppConstants.keyHabits,
+      jsonEncode(habits.map((h) => h.toJson()).toList()),
+    );
   }
 }

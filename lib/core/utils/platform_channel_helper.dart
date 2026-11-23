@@ -13,6 +13,58 @@ class PlatformChannelHelper {
     'com.blockit/notifications',
   );
 
+  // ================== HABIT ALARMS ==================
+
+  /// Native re-reads the saved habits and re-arms start/reminder/nudge alarms + widget.
+  static Future<void> rescheduleHabitAlarms() async {
+    try {
+      await _channel.invokeMethod('rescheduleHabitAlarms');
+    } catch (e) {}
+  }
+
+  static Future<void> cancelHabitAlarm(String id) async {
+    try {
+      await _channel.invokeMethod('cancelHabitAlarm', {'id': id});
+    } catch (e) {}
+  }
+
+  static Future<void> cancelHabitNudge(String id) async {
+    try {
+      await _channel.invokeMethod('cancelHabitNudge', {'id': id});
+    } catch (e) {}
+  }
+
+  // ================== SESSION-BLOCK PERMISSIONS ==================
+
+  static Future<bool> isOverlayGranted() async {
+    try {
+      return await _channel.invokeMethod<bool>('isOverlayGranted') ?? false;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  static Future<void> openOverlaySettings() async {
+    try {
+      await _channel.invokeMethod('openOverlaySettings');
+    } catch (e) {}
+  }
+
+  static Future<bool> isPostNotificationsGranted() async {
+    try {
+      return await _channel.invokeMethod<bool>('isPostNotificationsGranted') ??
+          false;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  static Future<void> requestPostNotifications() async {
+    try {
+      await _channel.invokeMethod('requestPostNotifications');
+    } catch (e) {}
+  }
+
   // ================== EXISTING METHODS ==================
 
   static Future<bool> startLockTask() async {
@@ -105,9 +157,9 @@ class PlatformChannelHelper {
 
   // ================== NEW: LIVE NOTIFICATION FEED BRIDGE ==================
   static Stream<Map<dynamic, dynamic>> watchNotifications() {
-    return _notificationStream
-        .receiveBroadcastStream()
-        .map((event) => event as Map<dynamic, dynamic>);
+    return _notificationStream.receiveBroadcastStream().map(
+      (event) => event as Map<dynamic, dynamic>,
+    );
   }
 
   // ================== EXISTING: INSTAGRAM REELS BLOCKING ==================

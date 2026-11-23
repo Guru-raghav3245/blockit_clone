@@ -19,7 +19,9 @@ class CloudSyncService {
         'totalMinutes': totalMinutes,
         'parachutesUsed': parachutesUsed,
         'sessionsList': sessions.map((s) => s.toJson()).toList(),
-        'reelsFreeTimeList': reelsFreeRecords.map((r) => r.toJson()).toList(), // Uploads duration records matrix directly to Firebase doc
+        'reelsFreeTimeList': reelsFreeRecords
+            .map((r) => r.toJson())
+            .toList(), // Uploads duration records matrix directly to Firebase doc
         'lastSync': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {
@@ -37,5 +39,18 @@ class CloudSyncService {
       print("Error pulling from cloud database endpoints: $e");
     }
     return null;
+  }
+
+  static Future<void> pushHabits(
+    String uid,
+    List<Map<String, dynamic>> habits,
+  ) async {
+    try {
+      await _db.collection('users').doc(uid).set({
+        'habits': habits,
+      }, SetOptions(merge: true));
+    } catch (e) {
+      print("Error pushing habits: $e");
+    }
   }
 }
