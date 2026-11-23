@@ -10,7 +10,7 @@ class StatsProvider extends ChangeNotifier {
   int totalMinutes = 0;
   int parachutesUsed = 0;
   List<FreedomSession> sessions = [];
-  
+
   // High-performance dynamic storage container
   List<ReelsFreeTimeRecord> reelsFreeRecords = [];
 
@@ -49,32 +49,50 @@ class StatsProvider extends ChangeNotifier {
     await LocalStorageService.syncNativeReelsFreeTimeBuffer();
     final cloudData = await CloudSyncService.pullFromCloud(uid);
     final localSessions = await LocalStorageService.getAllSessions();
-    final localReelsRecords = await LocalStorageService.getAllReelsFreeTimeRecords();
+    final localReelsRecords =
+        await LocalStorageService.getAllReelsFreeTimeRecords();
     int currentParachutes = await LocalStorageService.getParachutesUsed();
 
     if (cloudData != null) {
       // 1. Synchronize standard lock sessions
       final List<dynamic> cloudSessionsRaw = cloudData['sessionsList'] ?? [];
-      final cloudSessions = cloudSessionsRaw.map((e) => FreedomSession.fromJson(e)).toList();
+      final cloudSessions = cloudSessionsRaw
+          .map((e) => FreedomSession.fromJson(e))
+          .toList();
       final Map<String, FreedomSession> mergedSessionsMap = {};
-      for (var s in cloudSessions) { mergedSessionsMap[s.id] = s; }
-      for (var s in localSessions) { mergedSessionsMap[s.id] = s; }
+      for (var s in cloudSessions) {
+        mergedSessionsMap[s.id] = s;
+      }
+      for (var s in localSessions) {
+        mergedSessionsMap[s.id] = s;
+      }
       final mergedSessionsList = mergedSessionsMap.values.toList()
         ..sort((a, b) => b.startTime.compareTo(a.startTime));
 
       // 2. Synchronize dynamic Reels-free duration matrices cleanly
       final List<dynamic> cloudReelsRaw = cloudData['reelsFreeTimeList'] ?? [];
-      final cloudReels = cloudReelsRaw.map((e) => ReelsFreeTimeRecord.fromJson(e)).toList();
+      final cloudReels = cloudReelsRaw
+          .map((e) => ReelsFreeTimeRecord.fromJson(e))
+          .toList();
       final Map<String, ReelsFreeTimeRecord> mergedReelsMap = {};
-      for (var r in cloudReels) { mergedReelsMap[r.id] = r; }
-      for (var r in localReelsRecords) { mergedReelsMap[r.id] = r; }
+      for (var r in cloudReels) {
+        mergedReelsMap[r.id] = r;
+      }
+      for (var r in localReelsRecords) {
+        mergedReelsMap[r.id] = r;
+      }
       final mergedReelsList = mergedReelsMap.values.toList()
         ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
-      int newTotalMinutes = mergedSessionsList.fold(0, (sum, s) => sum + s.durationMinutes);
+      int newTotalMinutes = mergedSessionsList.fold(
+        0,
+        (sum, s) => sum + s.durationMinutes,
+      );
       int newTotalSessions = mergedSessionsList.length;
       int cloudParachutes = cloudData['parachutesUsed'] ?? 0;
-      int newParachutes = currentParachutes > cloudParachutes ? currentParachutes : cloudParachutes;
+      int newParachutes = currentParachutes > cloudParachutes
+          ? currentParachutes
+          : cloudParachutes;
 
       await LocalStorageService.overwriteAllData(
         newTotalSessions,

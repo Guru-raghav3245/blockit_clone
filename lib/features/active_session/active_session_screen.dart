@@ -67,7 +67,9 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
 
   // ================== FIXED: LISTEN TO BROADCASTS FOR INSTANT UPDATES ==================
   void _listenToBatteryChanges() {
-    _batterySubscription = PlatformChannelHelper.watchBatteryInfo().listen((info) {
+    _batterySubscription = PlatformChannelHelper.watchBatteryInfo().listen((
+      info,
+    ) {
       if (mounted) {
         setState(() {
           _batteryPercentage = info['level'] ?? -1;
@@ -79,27 +81,25 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
 
   // ================== LIVE NOTIFICATION FEED ==================
   void _listenToNotifications() {
-    _notificationSubscription = PlatformChannelHelper.watchNotifications().listen(
-      (event) {
-        if (!mounted) return;
-        final type = event['type'] as String?;
-        if (type == 'posted') {
-          final notif = AppNotification.fromMap(event);
-          setState(() {
-            _notifications.removeWhere((n) => n.key == notif.key);
-            _notifications.insert(0, notif);
-          });
-        } else if (type == 'removed') {
-          final key = event['key'] as String?;
-          if (key != null) {
-            setState(() => _notifications.removeWhere((n) => n.key == key));
+    _notificationSubscription = PlatformChannelHelper.watchNotifications()
+        .listen((event) {
+          if (!mounted) return;
+          final type = event['type'] as String?;
+          if (type == 'posted') {
+            final notif = AppNotification.fromMap(event);
+            setState(() {
+              _notifications.removeWhere((n) => n.key == notif.key);
+              _notifications.insert(0, notif);
+            });
+          } else if (type == 'removed') {
+            final key = event['key'] as String?;
+            if (key != null) {
+              setState(() => _notifications.removeWhere((n) => n.key == key));
+            }
+          } else if (type == 'sessionEnded') {
+            if (mounted) setState(() => _notifications.clear());
           }
-        } else if (type == 'sessionEnded') {
-          if (mounted) setState(() => _notifications.clear());
-        }
-      },
-      onError: (_) {},
-    );
+        }, onError: (_) {});
   }
 
   void _onUserInteraction(PointerEvent event) {
@@ -125,7 +125,9 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
     }
 
     final String liveWallTime = DateFormat('hh:mm a').format(DateTime.now());
-    final String batteryText = _batteryPercentage >= 0 ? '$_batteryPercentage%' : '--%';
+    final String batteryText = _batteryPercentage >= 0
+        ? '$_batteryPercentage%'
+        : '--%';
 
     return Listener(
       onPointerDown: _onUserInteraction,
@@ -154,127 +156,132 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
                           seconds: seconds,
                         )
                       : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // Hardware Device Status Top Bar Widget Panel
-                  _buildStatusBar(liveWallTime, batteryText, isLandscape),
-                  
-                  SizedBox(height: isLandscape ? 10 : 30),
-                  const Text(
-                    'SESSION ACTIVE',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF444444),
-                      letterSpacing: 4.0,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'PUT THE PHONE DOWN',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF666666),
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            // Hardware Device Status Top Bar Widget Panel
+                            _buildStatusBar(
+                              liveWallTime,
+                              batteryText,
+                              isLandscape,
+                            ),
 
-                  // Start Time Validation Display
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF151515),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFF2A2A2A),
-                        width: 1,
-                      ),
-                    ),
-                    child: Text(
-                      'STARTED AT: $startTimeText',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppConstants.primaryAccent,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
+                            SizedBox(height: isLandscape ? 10 : 30),
+                            const Text(
+                              'SESSION ACTIVE',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF444444),
+                                letterSpacing: 4.0,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'PUT THE PHONE DOWN',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF666666),
+                                letterSpacing: 1.0,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
 
-                  const Spacer(),
-                  // Responsive Timer Layout
-                  if (isLandscape)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        if (hours > 0) ...[
-                          _buildTimeBlock(
-                            hours.toString().padLeft(2, '0'),
-                            Colors.white,
-                            true,
-                          ),
-                          _buildSeparator(),
-                        ],
-                        _buildTimeBlock(
-                          minutes.toString().padLeft(2, '0'),
-                          Colors.white,
-                          true,
+                            // Start Time Validation Display
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF151515),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFF2A2A2A),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Text(
+                                'STARTED AT: $startTimeText',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppConstants.primaryAccent,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ),
+
+                            const Spacer(),
+                            // Responsive Timer Layout
+                            if (isLandscape)
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  if (hours > 0) ...[
+                                    _buildTimeBlock(
+                                      hours.toString().padLeft(2, '0'),
+                                      Colors.white,
+                                      true,
+                                    ),
+                                    _buildSeparator(),
+                                  ],
+                                  _buildTimeBlock(
+                                    minutes.toString().padLeft(2, '0'),
+                                    Colors.white,
+                                    true,
+                                  ),
+                                  _buildSeparator(),
+                                  _buildTimeBlock(
+                                    seconds.toString().padLeft(2, '0'),
+                                    Colors.white,
+                                    true,
+                                  ),
+                                ],
+                              )
+                            else
+                              Column(
+                                children: [
+                                  if (hours > 0)
+                                    _buildTimeBlock(
+                                      hours.toString().padLeft(2, '0'),
+                                      Colors.white,
+                                      false,
+                                    ),
+                                  _buildTimeBlock(
+                                    minutes.toString().padLeft(2, '0'),
+                                    Colors.white,
+                                    false,
+                                  ),
+                                  _buildTimeBlock(
+                                    seconds.toString().padLeft(2, '0'),
+                                    Colors.white,
+                                    false,
+                                  ),
+                                ],
+                              ),
+                            const Spacer(),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 40,
+                                vertical: isLandscape ? 10 : 40,
+                              ),
+                              child: _HoldToEjectButton(
+                                finish: sessionProvider.isOpenEnded,
+                                onEject: () => sessionProvider.isOpenEnded
+                                    ? sessionProvider.finishSession(context)
+                                    : sessionProvider.emergencyStop(context),
+                                onInteraction: _resetInactivityTimer,
+                              ),
+                            ),
+                          ],
                         ),
-                        _buildSeparator(),
-                        _buildTimeBlock(
-                          seconds.toString().padLeft(2, '0'),
-                          Colors.white,
-                          true,
-                        ),
-                      ],
-                    )
-                  else
-                    Column(
-                      children: [
-                        if (hours > 0)
-                          _buildTimeBlock(
-                            hours.toString().padLeft(2, '0'),
-                            Colors.white,
-                            false,
-                          ),
-                        _buildTimeBlock(
-                          minutes.toString().padLeft(2, '0'),
-                          Colors.white,
-                          false,
-                        ),
-                        _buildTimeBlock(
-                          seconds.toString().padLeft(2, '0'),
-                          Colors.white,
-                          false,
-                        ),
-                      ],
-                    ),
-                  const Spacer(),
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 40,
-                      vertical: isLandscape ? 10 : 40,
-                    ),
-                    child: _HoldToEjectButton(
-                      onEject: () {
-                        sessionProvider.emergencyStop(context);
-                      },
-                      onInteraction: _resetInactivityTimer,
-                    ),
-                  ),
+                  if (_showNotifications) _buildNotificationPanel(),
                 ],
               ),
-              if (_showNotifications) _buildNotificationPanel(),
-            ],
-          ),
-        ),
+            ),
           ),
         ),
       ),
@@ -282,100 +289,111 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
   }
 
   Widget _buildStatusBar(
-      String liveWallTime, String batteryText, bool isLandscape) {
+    String liveWallTime,
+    String batteryText,
+    bool isLandscape,
+  ) {
     return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        isLandscape
-                            ? const SizedBox.shrink()
-                            : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.access_time_filled_rounded, color: Color(0xFF444444), size: 14),
-                            const SizedBox(width: 6),
-                            Text(
-                              liveWallTime,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF666666),
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              batteryText,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF666666),
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            // DYNAMICALLY TOGGLED AND TINTED CHARGING STATES
-                            Icon(
-                              _isCharging ? Icons.battery_charging_full_rounded : Icons.battery_std_rounded, 
-                              color: _isCharging ? AppConstants.primaryAccent : const Color(0xFF444444), 
-                              size: 14
-                            ),
-                            const SizedBox(width: 14),
-                            // Notification feed toggle
-                            GestureDetector(
-                              onTap: () {
-                                _resetInactivityTimer();
-                                setState(() {
-                                  _showNotifications = !_showNotifications;
-                                });
-                              },
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    _showNotifications
-                                        ? Icons.notifications_active_rounded
-                                        : Icons.notifications_rounded,
-                                    color: _notifications.isNotEmpty
-                                        ? AppConstants.primaryAccent
-                                        : const Color(0xFF444444),
-                                    size: 16,
-                                  ),
-                                  if (_notifications.isNotEmpty) ...[
-                                    const SizedBox(width: 4),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppConstants.primaryAccent,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        '${_notifications.length}',
-                                        style: const TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppConstants.textDark,
-                                          height: 1.2,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          isLandscape
+              ? const SizedBox.shrink()
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.access_time_filled_rounded,
+                      color: Color(0xFF444444),
+                      size: 14,
                     ),
-                  );
+                    const SizedBox(width: 6),
+                    Text(
+                      liveWallTime,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF666666),
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                batteryText,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF666666),
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(width: 6),
+              // DYNAMICALLY TOGGLED AND TINTED CHARGING STATES
+              Icon(
+                _isCharging
+                    ? Icons.battery_charging_full_rounded
+                    : Icons.battery_std_rounded,
+                color: _isCharging
+                    ? AppConstants.primaryAccent
+                    : const Color(0xFF444444),
+                size: 14,
+              ),
+              const SizedBox(width: 14),
+              // Notification feed toggle
+              GestureDetector(
+                onTap: () {
+                  _resetInactivityTimer();
+                  setState(() {
+                    _showNotifications = !_showNotifications;
+                  });
+                },
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _showNotifications
+                          ? Icons.notifications_active_rounded
+                          : Icons.notifications_rounded,
+                      color: _notifications.isNotEmpty
+                          ? AppConstants.primaryAccent
+                          : const Color(0xFF444444),
+                      size: 16,
+                    ),
+                    if (_notifications.isNotEmpty) ...[
+                      const SizedBox(width: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppConstants.primaryAccent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${_notifications.length}',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: AppConstants.textDark,
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   // iPhone-StandBy style: wall clock on the left, session countdown on the right.
@@ -398,8 +416,9 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
     final now = DateTime.now();
     final mm = minutes.toString().padLeft(2, '0');
     final ss = seconds.toString().padLeft(2, '0');
-    final countdown =
-        hours > 0 ? '${hours.toString().padLeft(2, '0')}:$mm:$ss' : '$mm:$ss';
+    final countdown = hours > 0
+        ? '${hours.toString().padLeft(2, '0')}:$mm:$ss'
+        : '$mm:$ss';
 
     Widget panel(String label, String value, String footer, Color footerColor) {
       return Expanded(
@@ -467,7 +486,10 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: _HoldToEjectButton(
-              onEject: () => sessionProvider.emergencyStop(context),
+              finish: sessionProvider.isOpenEnded,
+              onEject: () => sessionProvider.isOpenEnded
+                  ? sessionProvider.finishSession(context)
+                  : sessionProvider.emergencyStop(context),
               onInteraction: _resetInactivityTimer,
             ),
           ),
@@ -557,17 +579,12 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
                 ],
               ),
             ),
-            const Divider(
-              height: 1,
-              thickness: 1,
-              color: Color(0xFF2A2625),
-            ),
+            const Divider(height: 1, thickness: 1, color: Color(0xFF2A2625)),
             Expanded(
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 itemCount: _notifications.length,
-                separatorBuilder: (_, __) =>
-                    const SizedBox(height: 4),
+                separatorBuilder: (_, __) => const SizedBox(height: 4),
                 itemBuilder: (context, index) {
                   return _NotificationCard(notification: _notifications[index]);
                 },
@@ -611,8 +628,10 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
 class _HoldToEjectButton extends StatefulWidget {
   final VoidCallback onEject;
   final VoidCallback onInteraction;
+  final bool finish; // open-ended session: complete it instead of bailing out
 
   const _HoldToEjectButton({
+    this.finish = false,
     required this.onEject,
     required this.onInteraction,
   });
@@ -691,7 +710,9 @@ class _HoldToEjectButtonState extends State<_HoldToEjectButton>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.flight_takeoff_rounded,
+                    widget.finish
+                        ? Icons.check_rounded
+                        : Icons.flight_takeoff_rounded,
                     color: _controller.value > 0.4
                         ? AppConstants.textDark
                         : AppConstants.primaryAccent,
@@ -699,7 +720,13 @@ class _HoldToEjectButtonState extends State<_HoldToEjectButton>
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    _controller.isCompleted ? 'EJECTING...' : 'HOLD TO EJECT',
+                    widget.finish
+                        ? (_controller.isCompleted
+                              ? 'FINISHING...'
+                              : 'HOLD TO FINISH')
+                        : (_controller.isCompleted
+                              ? 'EJECTING...'
+                              : 'HOLD TO EJECT'),
                     style: TextStyle(
                       color: _controller.value > 0.4
                           ? AppConstants.textDark
@@ -842,10 +869,7 @@ class _AppIcon extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: const Color(0xFF332D2D)),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(5),
-        child: icon,
-      ),
+      child: ClipRRect(borderRadius: BorderRadius.circular(5), child: icon),
     );
   }
 

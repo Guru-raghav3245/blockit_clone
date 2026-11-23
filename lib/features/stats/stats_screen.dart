@@ -1,3 +1,4 @@
+import '../../core/widgets/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -305,18 +306,18 @@ class _StatsScreenState extends State<StatsScreen> {
         top: isLandscape,
         bottom: false,
         child: IndexedStack(
-        index: widget.currentTab,
-        children: [
-          _buildOverviewTab(statsProvider),
-          _buildTrendsTab(
-            cleanSessionsByDay,
-            cleanSessionsByMonth,
-            reelsFreeByDay,
-            reelsFreeByMonth,
-          ),
-          _buildHistoryTab(statsProvider),
-        ],
-      ),
+          index: widget.currentTab,
+          children: [
+            _buildOverviewTab(statsProvider),
+            _buildTrendsTab(
+              cleanSessionsByDay,
+              cleanSessionsByMonth,
+              reelsFreeByDay,
+              reelsFreeByMonth,
+            ),
+            _buildHistoryTab(statsProvider),
+          ],
+        ),
       ),
     );
   }
@@ -338,7 +339,12 @@ class _StatsScreenState extends State<StatsScreen> {
     final reelsMins = totalReelsFreeMins % 60;
 
     if (MediaQuery.of(context).orientation == Orientation.landscape) {
-      Widget stat(IconData icon, Color color, String label, List<Widget> value) {
+      Widget stat(
+        IconData icon,
+        Color color,
+        String label,
+        List<Widget> value,
+      ) {
         return Expanded(
           child: _SectionCard(
             padding: const EdgeInsets.all(20),
@@ -382,12 +388,18 @@ class _StatsScreenState extends State<StatsScreen> {
         );
         final unit = TextStyle(fontSize: 20, color: color.withOpacity(0.7));
         return [
-          Text('$h', style: big),
+          CountUp(
+            value: h,
+            builder: (v) => Text('$v', style: big),
+          ),
           Padding(
             padding: const EdgeInsets.only(bottom: 6, left: 2, right: 8),
             child: Text('h', style: unit),
           ),
-          Text('$m', style: big),
+          CountUp(
+            value: m,
+            builder: (v) => Text('$v', style: big),
+          ),
           Padding(
             padding: const EdgeInsets.only(bottom: 6, left: 2),
             child: Text('m', style: unit),
@@ -419,14 +431,17 @@ class _StatsScreenState extends State<StatsScreen> {
               AppConstants.primaryAccent,
               'CURRENT STREAK (FULL FOCUS)',
               [
-                Text(
-                  '${_calculateStreak(stats.sessions)}',
-                  style: const TextStyle(
-                    fontSize: 56,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    height: 1,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                CountUp(
+                  value: _calculateStreak(stats.sessions),
+                  builder: (v) => Text(
+                    '$v',
+                    style: const TextStyle(
+                      fontSize: 56,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      height: 1,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
                 const Padding(
@@ -447,6 +462,7 @@ class _StatsScreenState extends State<StatsScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
       children: [
         _SectionCard(
+          order: 0,
           padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -464,14 +480,17 @@ class _StatsScreenState extends State<StatsScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    '$totalHours',
-                    style: const TextStyle(
-                      fontSize: 36,
-                      fontWeight: FontWeight.w900,
-                      color: AppConstants.primaryAccent,
-                      height: 1,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                  CountUp(
+                    value: totalHours,
+                    builder: (v) => Text(
+                      '$v',
+                      style: const TextStyle(
+                        fontSize: 36,
+                        fontWeight: FontWeight.w900,
+                        color: AppConstants.primaryAccent,
+                        height: 1,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                   const Padding(
@@ -484,14 +503,17 @@ class _StatsScreenState extends State<StatsScreen> {
                       ),
                     ),
                   ),
-                  Text(
-                    '$remainingMins',
-                    style: const TextStyle(
-                      fontSize: 36,
-                      fontWeight: FontWeight.w900,
-                      color: AppConstants.primaryAccent,
-                      height: 1,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                  CountUp(
+                    value: remainingMins,
+                    builder: (v) => Text(
+                      '$v',
+                      style: const TextStyle(
+                        fontSize: 36,
+                        fontWeight: FontWeight.w900,
+                        color: AppConstants.primaryAccent,
+                        height: 1,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                   const Padding(
@@ -511,6 +533,7 @@ class _StatsScreenState extends State<StatsScreen> {
         ),
         const SizedBox(height: 12),
         _SectionCard(
+          order: 1,
           padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -528,14 +551,17 @@ class _StatsScreenState extends State<StatsScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    '$reelsHours',
-                    style: const TextStyle(
-                      fontSize: 36,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      height: 1,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                  CountUp(
+                    value: reelsHours,
+                    builder: (v) => Text(
+                      '$v',
+                      style: const TextStyle(
+                        fontSize: 36,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        height: 1,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                   const Padding(
@@ -545,14 +571,17 @@ class _StatsScreenState extends State<StatsScreen> {
                       style: TextStyle(fontSize: 16, color: Colors.white70),
                     ),
                   ),
-                  Text(
-                    '$reelsMins',
-                    style: const TextStyle(
-                      fontSize: 36,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      height: 1,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                  CountUp(
+                    value: reelsMins,
+                    builder: (v) => Text(
+                      '$v',
+                      style: const TextStyle(
+                        fontSize: 36,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        height: 1,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                   const Padding(
@@ -569,6 +598,7 @@ class _StatsScreenState extends State<StatsScreen> {
         ),
         const SizedBox(height: 12),
         _SectionCard(
+          order: 2,
           padding: const EdgeInsets.all(20),
           child: Row(
             children: [
@@ -581,14 +611,17 @@ class _StatsScreenState extends State<StatsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '${_calculateStreak(stats.sessions)} days',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        color: AppConstants.textPrimary,
-                        height: 1.0,
-                        fontFeatures: [FontFeature.tabularFigures()],
+                    CountUp(
+                      value: _calculateStreak(stats.sessions),
+                      builder: (v) => Text(
+                        '$v days',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: AppConstants.textPrimary,
+                          height: 1.0,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -668,216 +701,212 @@ class _StatsScreenState extends State<StatsScreen> {
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
     final filterCard = _SectionCard(
-          padding: const EdgeInsets.all(4),
-          radius: 999,
-          child: Row(
-            children: [
-              _buildFilterOption(0, 'Day'),
-              _buildFilterOption(1, 'Week'),
-              _buildFilterOption(2, 'Month'),
-            ],
-          ),
-        );
+      padding: const EdgeInsets.all(4),
+      radius: 999,
+      child: Row(
+        children: [
+          _buildFilterOption(0, 'Day'),
+          _buildFilterOption(1, 'Week'),
+          _buildFilterOption(2, 'Month'),
+        ],
+      ),
+    );
     final metricRow = Row(
-          children: [
-            _buildMetricToggleOption(0, "Focus Lock"),
-            const SizedBox(width: 8),
-            _buildMetricToggleOption(1, "Reels-Free Time"),
-          ],
-        );
+      children: [
+        _buildMetricToggleOption(0, "Focus Lock"),
+        const SizedBox(width: 8),
+        _buildMetricToggleOption(1, "Reels-Free Time"),
+      ],
+    );
     final pager = SizedBox(
-          height: isLandscape ? null : 310,
-          child: PageView.builder(
-            controller: _pageController,
-            physics: const BouncingScrollPhysics(),
-            onPageChanged: (index) {
-              setState(() {
-                _currentPageIndex = index;
-                _touchedBarIndex = null;
-              });
-            },
-            itemBuilder: (context, index) {
-              final int pageOffset = index - _virtualCenter;
-              final DateTime targetDate = _getTargetDateForPage(index);
-              final chartData = _getChartDataForPage(
-                targetDate,
-                cleanSessionsByDay,
-                cleanSessionsByMonth,
-                reelsFreeByDay,
-                reelsFreeByMonth,
-              );
+      height: isLandscape ? null : 310,
+      child: PageView.builder(
+        controller: _pageController,
+        physics: const BouncingScrollPhysics(),
+        onPageChanged: (index) {
+          setState(() {
+            _currentPageIndex = index;
+            _touchedBarIndex = null;
+          });
+        },
+        itemBuilder: (context, index) {
+          final int pageOffset = index - _virtualCenter;
+          final DateTime targetDate = _getTargetDateForPage(index);
+          final chartData = _getChartDataForPage(
+            targetDate,
+            cleanSessionsByDay,
+            cleanSessionsByMonth,
+            reelsFreeByDay,
+            reelsFreeByMonth,
+          );
 
-              final maxMinutes = chartData.isEmpty
-                  ? 0
-                  : chartData
-                        .map((d) => d.value)
-                        .reduce((a, b) => a > b ? a : b);
-              final chartMax = maxMinutes > 0 ? maxMinutes : 60.0;
+          final maxMinutes = chartData.isEmpty
+              ? 0
+              : chartData.map((d) => d.value).reduce((a, b) => a > b ? a : b);
+          final chartMax = maxMinutes > 0 ? maxMinutes : 60.0;
 
-              String headerTitle = "";
-              if (_selectedFilterIndex == 0) {
-                headerTitle = pageOffset == 0
-                    ? "Today"
-                    : pageOffset == -1
-                    ? "Yesterday"
-                    : DateFormat('MMM dd, yyyy').format(targetDate);
-              } else if (_selectedFilterIndex == 1) {
-                DateTime start = targetDate.subtract(
-                  Duration(days: targetDate.weekday - 1),
-                );
-                DateTime end = start.add(const Duration(days: 6));
-                headerTitle = pageOffset == 0
-                    ? "This Week"
-                    : pageOffset == -1
-                    ? "Last Week"
-                    : "${DateFormat('MMM dd').format(start)} - ${DateFormat('MMM dd').format(end)}";
-              } else {
-                headerTitle = pageOffset == 0
-                    ? "This Month"
-                    : pageOffset == -1
-                    ? "Last Month"
-                    : DateFormat('MMMM yyyy').format(targetDate);
-              }
+          String headerTitle = "";
+          if (_selectedFilterIndex == 0) {
+            headerTitle = pageOffset == 0
+                ? "Today"
+                : pageOffset == -1
+                ? "Yesterday"
+                : DateFormat('MMM dd, yyyy').format(targetDate);
+          } else if (_selectedFilterIndex == 1) {
+            DateTime start = targetDate.subtract(
+              Duration(days: targetDate.weekday - 1),
+            );
+            DateTime end = start.add(const Duration(days: 6));
+            headerTitle = pageOffset == 0
+                ? "This Week"
+                : pageOffset == -1
+                ? "Last Week"
+                : "${DateFormat('MMM dd').format(start)} - ${DateFormat('MMM dd').format(end)}";
+          } else {
+            headerTitle = pageOffset == 0
+                ? "This Month"
+                : pageOffset == -1
+                ? "Last Month"
+                : DateFormat('MMMM yyyy').format(targetDate);
+          }
 
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                child: _SectionCard(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-                  radius: 28,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+            child: _SectionCard(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+              radius: 28,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          IconButton(
-                            icon: const Icon(
-                              Icons.chevron_left_rounded,
-                              color: AppConstants.textMuted,
-                              size: 20,
-                            ),
-                            onPressed: () => _pageController.previousPage(
-                              duration: const Duration(milliseconds: 250),
-                              curve: Curves.easeInOut,
-                            ),
-                          ),
-                          Text(
-                            headerTitle,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: AppConstants.textPrimary,
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.chevron_right_rounded,
-                              color: AppConstants.textMuted,
-                              size: 20,
-                            ),
-                            onPressed: pageOffset == 0
-                                ? null
-                                : () => _pageController.nextPage(
-                                    duration: const Duration(milliseconds: 250),
-                                    curve: Curves.easeInOut,
-                                  ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Center(
-                        child: Text(
-                          _touchedBarIndex != null
-                              ? '${chartData[_touchedBarIndex!].value.toInt()} mins'
-                              : '${chartData.map((e) => e.value).fold(0.0, (a, b) => a + b).toInt()} total mins',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: _touchedBarIndex != null
-                                ? AppConstants.primaryAccent
-                                : AppConstants.textSecondary,
-                            fontWeight: FontWeight.w600,
-                          ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.chevron_left_rounded,
+                          color: AppConstants.textMuted,
+                          size: 20,
+                        ),
+                        onPressed: () => _pageController.previousPage(
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeInOut,
                         ),
                       ),
-                      const Spacer(),
-                      SizedBox(
-                        height: 180,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: List.generate(chartData.length, (barIndex) {
-                            final dataPoint = chartData[barIndex];
-                            final heightFactor = dataPoint.value / chartMax;
-                            final isTouched = _touchedBarIndex == barIndex;
-                            final isCurrent = dataPoint.isCurrent;
-
-                            Color barColor = isTouched
-                                ? AppConstants.primaryAccent
-                                : isCurrent
-                                ? AppConstants.primaryAccent.withOpacity(0.8)
-                                : dataPoint.value > 0
-                                ? (_activeMetricIndex == 0
-                                      ? AppConstants.primaryAccent.withOpacity(
-                                          0.3,
-                                        )
-                                      : Colors.white24)
-                                : AppConstants.borderColor;
-
-                            return _ChartBar(
-                              label: dataPoint.label,
-                              value: dataPoint.value.toInt(),
-                              barColor: barColor,
-                              labelColor: (isTouched || isCurrent)
-                                  ? AppConstants.primaryAccent
-                                  : AppConstants.textMuted,
-                              isTouched: isTouched,
-                              isCurrent: isCurrent,
-                              width: chartData.length > 5 ? 28 : 42,
-                              height: (heightFactor * 100).clamp(4.0, 100.0),
-                              onPressStart: () {
-                                HapticFeedback.selectionClick();
-                                setState(() => _touchedBarIndex = barIndex);
-                              },
-                              onPressEnd: () =>
-                                  setState(() => _touchedBarIndex = null),
-                            );
-                          }),
+                      Text(
+                        headerTitle,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppConstants.textPrimary,
                         ),
+                      ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppConstants.textMuted,
+                          size: 20,
+                        ),
+                        onPressed: pageOffset == 0
+                            ? null
+                            : () => _pageController.nextPage(
+                                duration: const Duration(milliseconds: 250),
+                                curve: Curves.easeInOut,
+                              ),
                       ),
                     ],
                   ),
-                ),
-              );
-            },
-          ),
-        );
+                  const SizedBox(height: 4),
+                  Center(
+                    child: Text(
+                      _touchedBarIndex != null
+                          ? '${chartData[_touchedBarIndex!].value.toInt()} mins'
+                          : '${chartData.map((e) => e.value).fold(0.0, (a, b) => a + b).toInt()} total mins',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: _touchedBarIndex != null
+                            ? AppConstants.primaryAccent
+                            : AppConstants.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  SizedBox(
+                    height: 180,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: List.generate(chartData.length, (barIndex) {
+                        final dataPoint = chartData[barIndex];
+                        final heightFactor = dataPoint.value / chartMax;
+                        final isTouched = _touchedBarIndex == barIndex;
+                        final isCurrent = dataPoint.isCurrent;
+
+                        Color barColor = isTouched
+                            ? AppConstants.primaryAccent
+                            : isCurrent
+                            ? AppConstants.primaryAccent.withOpacity(0.8)
+                            : dataPoint.value > 0
+                            ? (_activeMetricIndex == 0
+                                  ? AppConstants.primaryAccent.withOpacity(0.3)
+                                  : Colors.white24)
+                            : AppConstants.borderColor;
+
+                        return _ChartBar(
+                          label: dataPoint.label,
+                          value: dataPoint.value.toInt(),
+                          barColor: barColor,
+                          labelColor: (isTouched || isCurrent)
+                              ? AppConstants.primaryAccent
+                              : AppConstants.textMuted,
+                          isTouched: isTouched,
+                          isCurrent: isCurrent,
+                          width: chartData.length > 5 ? 28 : 42,
+                          height: (heightFactor * 100).clamp(4.0, 100.0),
+                          onPressStart: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _touchedBarIndex = barIndex);
+                          },
+                          onPressEnd: () =>
+                              setState(() => _touchedBarIndex = null),
+                        );
+                      }),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
     final summaryCard = _SectionCard(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _activeMetricIndex == 0
-                    ? "RECLAIMED FOCUS TIME"
-                    : "CLEAN ATTENTION TIME",
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: AppConstants.textMuted,
-                ),
-              ),
-              Text(
-                "${(activeSumMinutes / 60).floor()}h ${activeSumMinutes % 60}m",
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: AppConstants.primaryAccent,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            _activeMetricIndex == 0
+                ? "RECLAIMED FOCUS TIME"
+                : "CLEAN ATTENTION TIME",
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: AppConstants.textMuted,
+            ),
           ),
-        );
+          Text(
+            "${(activeSumMinutes / 60).floor()}h ${activeSumMinutes % 60}m",
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              color: AppConstants.primaryAccent,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
 
     if (isLandscape) {
       // Controls + totals on the left, the chart gets the full height on the right.
@@ -951,7 +980,7 @@ class _StatsScreenState extends State<StatsScreen> {
   Widget _buildMetricToggleOption(int targetIndex, String title) {
     final isSelected = _activeMetricIndex == targetIndex;
     return Expanded(
-      child: GestureDetector(
+      child: Pressable(
         onTap: () => setState(() {
           _activeMetricIndex = targetIndex;
           _touchedBarIndex = null;
@@ -987,7 +1016,7 @@ class _StatsScreenState extends State<StatsScreen> {
   Widget _buildFilterOption(int index, String label) {
     final isSelected = _selectedFilterIndex == index;
     return Expanded(
-      child: GestureDetector(
+      child: Pressable(
         onTap: () {
           setState(() {
             _selectedFilterIndex = index;
@@ -1128,23 +1157,28 @@ class _SectionCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
   final double radius;
+  final int order;
 
   const _SectionCard({
     required this.child,
     required this.padding,
     this.radius = 24,
+    this.order = 0,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: AppConstants.cardColor,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: AppConstants.borderColor),
+    return FadeSlideIn(
+      index: order,
+      child: Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: AppConstants.cardColor,
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: AppConstants.borderColor),
+        ),
+        child: child,
       ),
-      child: child,
     );
   }
 }

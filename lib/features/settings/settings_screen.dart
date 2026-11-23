@@ -1,3 +1,4 @@
+import '../../core/widgets/motion.dart';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/haptics.dart';
@@ -101,136 +102,144 @@ class _SettingsScreenState extends State<SettingsScreen>
     );
   }
 
+  List<Widget> _stagger(List<Widget> items, [int start = 0]) => [
+    for (var i = 0; i < items.length; i++)
+      FadeSlideIn(index: start + i, child: items[i]),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
     final permissions = <Widget>[
-          const _SectionLabel(label: 'PERMISSIONS'),
-          const SizedBox(height: 16),
+      const _SectionLabel(label: 'PERMISSIONS'),
+      const SizedBox(height: 16),
 
-          _PermissionTile(
-            icon: Icons.security_rounded,
-            title: 'Device Admin',
-            subtitle: 'Required for Lock Task mode',
-            isActive: _isDeviceAdminActive,
-            onTap: _isDeviceAdminActive
-                ? null
-                : () async {
-                    try {
-                      await PlatformChannelHelper.openDeviceAdminSettings();
-                    } catch (e) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Could not open Device Admin settings: $e')),
-                        );
-                      }
-                    }
-                  },
-          ),
+      _PermissionTile(
+        icon: Icons.security_rounded,
+        title: 'Device Admin',
+        subtitle: 'Optional: turns the screen off on demand',
+        isActive: _isDeviceAdminActive,
+        onTap: _isDeviceAdminActive
+            ? null
+            : () async {
+                try {
+                  await PlatformChannelHelper.openDeviceAdminSettings();
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Could not open Device Admin settings: $e',
+                        ),
+                      ),
+                    );
+                  }
+                }
+              },
+      ),
 
-          const SizedBox(height: 12),
+      const SizedBox(height: 12),
 
-          _PermissionTile(
-            icon: Icons.accessibility_new_rounded,
-            title: 'Accessibility Service',
-            subtitle: 'Required for Instagram Reels blocking',
-            isActive: _isAccessibilityEnabled,
-            onTap: _isAccessibilityEnabled
-                ? null
-                : () async {
-                    await PlatformChannelHelper.openAccessibilitySettings();
-                  },
-            hint: _isAccessibilityEnabled
-                ? null
-                : 'Find "Blockit Accessibility" in the list and enable it',
-          ),
+      _PermissionTile(
+        icon: Icons.accessibility_new_rounded,
+        title: 'Accessibility Service',
+        subtitle: 'Required for Instagram Reels blocking',
+        isActive: _isAccessibilityEnabled,
+        onTap: _isAccessibilityEnabled
+            ? null
+            : () async {
+                await PlatformChannelHelper.openAccessibilitySettings();
+              },
+        hint: _isAccessibilityEnabled
+            ? null
+            : 'Find "Blockit Accessibility" in the list and enable it',
+      ),
 
-          const SizedBox(height: 12),
+      const SizedBox(height: 12),
 
-          _PermissionTile(
-            icon: Icons.notifications_active_rounded,
-            title: 'Notification Access',
-            subtitle: 'Required to show notifications during focus sessions',
-            isActive: _isNotificationAccessEnabled,
-            onTap: _isNotificationAccessEnabled
-                ? null
-                : () async {
-                    await PlatformChannelHelper.openNotificationListenerSettings();
-                  },
-            hint: _isNotificationAccessEnabled
-                ? null
-                : 'Find "Blockit Notification Access" in the list and enable it',
-          ),
-
+      _PermissionTile(
+        icon: Icons.notifications_active_rounded,
+        title: 'Notification Access',
+        subtitle: 'Required to show notifications during focus sessions',
+        isActive: _isNotificationAccessEnabled,
+        onTap: _isNotificationAccessEnabled
+            ? null
+            : () async {
+                await PlatformChannelHelper.openNotificationListenerSettings();
+              },
+        hint: _isNotificationAccessEnabled
+            ? null
+            : 'Find "Blockit Notification Access" in the list and enable it',
+      ),
     ];
     final blocking = <Widget>[
-          const _SectionLabel(label: 'CONTENT BLOCKING'),
-          const SizedBox(height: 16),
+      const _SectionLabel(label: 'CONTENT BLOCKING'),
+      const SizedBox(height: 16),
 
-          _PermissionTile(
-            icon: Icons.video_library_rounded,
-            title: 'Block Instagram Reels',
-            subtitle: 'Automatically blocks Reels tab and feed • Shows overlay',
-            isActive: _isReelsBlockingEnabled,
-            onTap: () async {
-              final newValue = !_isReelsBlockingEnabled;
-              if (newValue && !_isAccessibilityEnabled) {
-                _showAccessibilityRequiredDialog();
-                return;
-              }
-              await PlatformChannelHelper.enableReelsBlocking(newValue);
-              if (mounted) {
-                setState(() => _isReelsBlockingEnabled = newValue);
-              }
-            },
-          ),
+      _PermissionTile(
+        icon: Icons.video_library_rounded,
+        title: 'Block Instagram Reels',
+        subtitle: 'Automatically blocks Reels tab and feed • Shows overlay',
+        isActive: _isReelsBlockingEnabled,
+        onTap: () async {
+          final newValue = !_isReelsBlockingEnabled;
+          if (newValue && !_isAccessibilityEnabled) {
+            _showAccessibilityRequiredDialog();
+            return;
+          }
+          await PlatformChannelHelper.enableReelsBlocking(newValue);
+          if (mounted) {
+            setState(() => _isReelsBlockingEnabled = newValue);
+          }
+        },
+      ),
 
-          const SizedBox(height: 12),
+      const SizedBox(height: 12),
 
-          _PermissionTile(
-            icon: Icons.accessibility_new_rounded,
-            title: 'Accessibility Service',
-            subtitle: 'Required for Reels-tab detection',
-            isActive: _isAccessibilityEnabled,
-            onTap: _isAccessibilityEnabled
-                ? null
-                : () async {
-                    await PlatformChannelHelper.openAccessibilitySettings();
-                  },
-            hint: _isAccessibilityEnabled
-                ? null
-                : 'Find "Blockit Accessibility" in the list and enable it',
-          ),
+      _PermissionTile(
+        icon: Icons.accessibility_new_rounded,
+        title: 'Accessibility Service',
+        subtitle: 'Required for Reels-tab detection',
+        isActive: _isAccessibilityEnabled,
+        onTap: _isAccessibilityEnabled
+            ? null
+            : () async {
+                await PlatformChannelHelper.openAccessibilitySettings();
+              },
+        hint: _isAccessibilityEnabled
+            ? null
+            : 'Find "Blockit Accessibility" in the list and enable it',
+      ),
 
-          if (_isReelsBlockingEnabled)
-            const Padding(
-              padding: EdgeInsets.only(top: 8, left: 20),
-              child: Text(
-                "When Reels is detected, you'll see a brief overlay and be taken back.",
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppConstants.textMuted,
-                  height: 1.4,
-                ),
-              ),
+      if (_isReelsBlockingEnabled)
+        const Padding(
+          padding: EdgeInsets.only(top: 8, left: 20),
+          child: Text(
+            "When Reels is detected, you'll see a brief overlay and be taken back.",
+            style: TextStyle(
+              fontSize: 13,
+              color: AppConstants.textMuted,
+              height: 1.4,
             ),
-
-          const SizedBox(height: 32),
-          const _SectionLabel(label: 'FEEDBACK'),
-          const SizedBox(height: 16),
-
-          _PermissionTile(
-            icon: Icons.vibration_rounded,
-            title: 'Haptics',
-            subtitle: 'Vibrate on key taps and session events',
-            isActive: Haptics.enabled,
-            onTap: () async {
-              await Haptics.setEnabled(!Haptics.enabled);
-              Haptics.selection();
-              if (mounted) setState(() {});
-            },
           ),
+        ),
+
+      const SizedBox(height: 32),
+      const _SectionLabel(label: 'FEEDBACK'),
+      const SizedBox(height: 16),
+
+      _PermissionTile(
+        icon: Icons.vibration_rounded,
+        title: 'Haptics',
+        subtitle: 'Vibrate on key taps and session events',
+        isActive: Haptics.enabled,
+        onTap: () async {
+          await Haptics.setEnabled(!Haptics.enabled);
+          Haptics.selection();
+          if (mounted) setState(() {});
+        },
+      ),
     ];
 
     return Scaffold(
@@ -251,18 +260,22 @@ class _SettingsScreenState extends State<SettingsScreen>
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: ListView(children: permissions)),
+                    Expanded(child: ListView(children: _stagger(permissions))),
                     const SizedBox(width: 16),
-                    Expanded(child: ListView(children: blocking)),
+                    Expanded(
+                      child: ListView(
+                        children: _stagger(blocking, permissions.length),
+                      ),
+                    ),
                   ],
                 ),
               )
             : ListView(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 110),
                 children: [
-                  ...permissions,
-                  const SizedBox(height: 32),
-                  ...blocking,
+                  ..._stagger(permissions),
+                  const FadeSlideIn(index: 6, child: SizedBox(height: 32)),
+                  ..._stagger(blocking, permissions.length),
                 ],
               ),
       ),
@@ -310,7 +323,7 @@ class _PermissionTile extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GestureDetector(
+        Pressable(
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.all(20),

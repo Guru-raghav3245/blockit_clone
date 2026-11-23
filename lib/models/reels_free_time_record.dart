@@ -10,12 +10,13 @@ class ReelsFreeTimeRecord {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'durationMinutes': durationMinutes,
-        'timestamp': timestamp.toIso8601String(),
-      };
+    'id': id,
+    'durationMinutes': durationMinutes,
+    'timestamp': timestamp.toIso8601String(),
+  };
 
-  factory ReelsFreeTimeRecord.fromJson(Map<String, dynamic> json) => ReelsFreeTimeRecord(
+  factory ReelsFreeTimeRecord.fromJson(Map<String, dynamic> json) =>
+      ReelsFreeTimeRecord(
         id: json['id'],
         durationMinutes: json['durationMinutes'] ?? 0,
         timestamp: DateTime.parse(json['timestamp']),
