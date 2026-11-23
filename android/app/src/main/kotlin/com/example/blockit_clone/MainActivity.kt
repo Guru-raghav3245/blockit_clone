@@ -31,22 +31,27 @@ class MainActivity : FlutterActivity() {
 
             when (call.method) {
                 "startLockTask" -> {
-                    if (dpm.isAdminActive(adminComponent)) {
-                        try {
-                            dpm.setLockTaskPackages(adminComponent, arrayOf(packageName))
-                        } catch (e: Exception) {}
-                        startLockTask()
+                    // Same approach as the original Blockit: no Lock Task. A foreground service keeps
+                    // the process alive and the accessibility service relaunches us whenever the user
+                    // leaves, which needs draw-over-apps for background activity starts.
+                    if (!Settings.canDrawOverlays(this)) {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            android.net.Uri.parse("package:$packageName")))
+                        result.error("OVERLAY_NOT_GRANTED", "Allow display over other apps", null)
+                    } else if (!isAccessibilityServiceEnabled()) {
+                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        result.error("ACCESSIBILITY_NOT_ENABLED", "Enable the Blockit accessibility service", null)
+                    } else {
+                        startForegroundService(Intent(this, LockService::class.java))
                         BlockitAccessibilityService.isGeneralBlockingEnabled = true
                         BlockitNotificationListenerService.setSessionActive(true)
                         result.success(true)
-                    } else {
-                        result.error("DEVICE_ADMIN_NOT_ACTIVE", "Activate Device Admin first", null)
                     }
                 }
                 "stopLockTask" -> {
                     BlockitAccessibilityService.isGeneralBlockingEnabled = false
                     BlockitNotificationListenerService.setSessionActive(false)
-                    stopLockTask()
+                    stopService(Intent(this, LockService::class.java))
                     result.success(true)
                 }
                 "isDeviceAdminActive" -> {

@@ -30,6 +30,22 @@ class BlockitAccessibilityService : AccessibilityService() {
     private var overlayView: View? = null
     private val handler = Handler(Looper.getMainLooper())
     private var lastKickoutTime = 0L
+    private val relaunchRunnable = Runnable { if (isGeneralBlockingEnabled) relaunchSession() }
+
+    private fun relaunchSession() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+    }
+
+    // Our own app, system UI (shade, dialogs), keyboards and the dialer stay usable mid-session.
+    private fun isAllowedDuringSession(pkg: String): Boolean {
+        if (pkg == packageName || pkg == "com.android.systemui") return true
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        if (imm.enabledInputMethodList.any { it.packageName == pkg }) return true
+        val telecom = getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager
+        return pkg == telecom.defaultDialerPackage
+    }
     
     // Lifecycle properties to capture dynamic focus duration
     private var instagramSessionStart = 0L
@@ -52,7 +68,21 @@ class BlockitAccessibilityService : AccessibilityService() {
         if (event == null) return
 
         val packageName = event.packageName?.toString() ?: return
-        
+
+        if (isGeneralBlockingEnabled && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (isAllowedDuringSession(packageName)) {
+                // We (or an allowed window) are in front: cancel any pending relaunch.
+                handler.removeCallbacks(relaunchRunnable)
+            } else {
+                relaunchSession()
+                // A later event from the other app (e.g. its animation finishing) can pull it back in
+                // front; re-assert shortly after instead of dropping that event.
+                handler.removeCallbacks(relaunchRunnable)
+                handler.postDelayed(relaunchRunnable, 350L)
+                return
+            }
+        }
+
         // 1. Session tracking allocation architecture
         if (packageName == "com.instagram.android") {
             if (instagramSessionStart == 0L) {
