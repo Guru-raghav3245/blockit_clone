@@ -42,6 +42,18 @@ object HabitAlarms {
     /** Older saves only have reminderEnabled, which also gated auto-start. */
     fun autoStart(h: JSONObject) = h.optBoolean("autoStart", h.optBoolean("reminderEnabled", true))
 
+    /** Notification "Done": add today to completedDays in the same JSON Flutter reads. */
+    fun markDoneToday(c: Context, id: String) {
+        val prefs = c.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val a = habits(c)
+        for (i in 0 until a.length()) {
+            val h = a.getJSONObject(i)
+            if (h.getString("id") != id || doneToday(h)) continue
+            h.getJSONArray("completedDays").put(dayKey(Calendar.getInstance()))
+        }
+        prefs.edit().putString("flutter.habits_list", a.toString()).commit()
+    }
+
     fun doneToday(h: JSONObject): Boolean {
         val k = dayKey(Calendar.getInstance())
         fun has(f: String) = (0 until h.getJSONArray(f).length()).any { h.getJSONArray(f).getString(it) == k }

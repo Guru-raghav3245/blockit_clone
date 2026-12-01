@@ -167,6 +167,7 @@ class LocalStorageService {
 
   static Future<List<Habit>> getHabits() async {
     final prefs = await _prefs;
+    await prefs.reload(); // native (notification "Done") writes this key too
     final list =
         jsonDecode(prefs.getString(AppConstants.keyHabits) ?? '[]') as List;
     return list.map((j) => Habit.fromJson(j)).toList();

@@ -63,7 +63,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // The habit alarm brings the app forward; this is where the due habit actually starts.
-    if (state == AppLifecycleState.resumed) _checkHabits();
+    // Reload first (it re-runs _checkHabits via the listener) so a habit just marked done
+    // from its notification isn't started.
+    if (state == AppLifecycleState.resumed) context.read<HabitProvider>().reload();
   }
 
   /// Starts the session for a habit whose window is open, else arms a timer for the next boundary.

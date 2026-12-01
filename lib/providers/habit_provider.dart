@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import '../core/utils/platform_channel_helper.dart';
@@ -14,6 +16,16 @@ class HabitProvider extends ChangeNotifier {
     notifyListeners();
     _rescheduleAlarms();
   }
+
+  /// Picks up days marked from the notification "Done" action while the app was in the
+  /// background, and pushes them to the cloud.
+  Future<void> reload() async {
+    final before = _encoded;
+    await load();
+    if (_encoded != before) _push();
+  }
+
+  String get _encoded => jsonEncode(habits.map((h) => h.toJson()).toList());
 
   List<Habit> get active {
     final now = DateTime.now();

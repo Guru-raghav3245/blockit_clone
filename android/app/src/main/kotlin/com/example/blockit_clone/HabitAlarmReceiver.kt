@@ -16,6 +16,16 @@ import android.content.Intent
 class HabitAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra("id") ?: return
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        if (intent.action == ACTION_DONE) {
+            HabitAlarms.markDoneToday(context, id)
+            for (k in intArrayOf(HabitAlarms.START, HabitAlarms.REMIND, HabitAlarms.NUDGE))
+                nm.cancel(id.hashCode() * 3 + k)
+            HabitAlarms.scheduleAll(context) // done today -> next alarms are tomorrow's
+            TimerWidgetProvider.refresh(context)
+            return
+        }
         val name = intent.getStringExtra("name") ?: "Habit"
         val kind = intent.getIntExtra("kind", HabitAlarms.START)
 
@@ -36,17 +46,25 @@ class HabitAlarmReceiver : BroadcastReceiver() {
             else -> "Time for $name" to
                 if (autoLaunch) "Your focus session is starting." else "Tap to start your focus session."
         }
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
             NotificationChannel("blockit_habits", "Habit reminders", NotificationManager.IMPORTANCE_HIGH))
         val n = Notification.Builder(context, "blockit_habits")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title).setContentText(text)
             .setContentIntent(tap).setAutoCancel(true)
+            .addAction(Notification.Action.Builder(
+                android.graphics.drawable.Icon.createWithResource(context, R.mipmap.ic_launcher), "Done",
+                PendingIntent.getBroadcast(context, id.hashCode(),
+                    Intent(context, HabitAlarmReceiver::class.java).setAction(ACTION_DONE).putExtra("id", id),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
         if (autoLaunch) n.setCategory(Notification.CATEGORY_ALARM).setFullScreenIntent(tap, true)
         nm.notify(id.hashCode() * 3 + kind, n.build())
 
         if (autoLaunch) try { context.startActivity(open) } catch (_: Exception) {}
         if (kind == HabitAlarms.START) HabitAlarms.scheduleAll(context) // roll the alarms forward to tomorrow
+    }
+
+    companion object {
+        const val ACTION_DONE = "com.example.blockit_clone.HABIT_DONE"
     }
 }
