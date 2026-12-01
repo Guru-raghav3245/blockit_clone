@@ -52,6 +52,8 @@ class BlockitAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        isReelsBlockingEnabled = ReelsBlock.isOn(this)
+        Widgets.refreshAll(this) // Reels widget leaves its "set up" state
         serviceInfo = serviceInfo.apply {
             eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                          AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or

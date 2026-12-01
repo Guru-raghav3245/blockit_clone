@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_focus_label">Focus</string>
+    <string name="widget_focus_desc">Pick a length and start a focus session. Shows a live countdown while one runs.</string>
+    <string name="widget_reels_label">Reels blocker</string>
+    <string name="widget_reels_desc">One tap to block or allow Instagram Reels.</string>
+    <string name="widget_habits_label">Habits</string>
+    <string name="widget_habits_desc">Today\'s habits with progress. Tap the check to mark one done.</string>
+</resources>

@@ -104,14 +104,33 @@
             </intent-filter>
         </service>
 
-        <!-- Home Screen Timer Widget Receiver -->
-        <receiver android:name=".TimerWidgetProvider" android:exported="true">
+        <!-- Home-screen widgets: Focus (class name kept for already-placed widgets), Reels, Habits -->
+        <receiver android:name=".TimerWidgetProvider" android:exported="true"
+            android:label="@string/widget_focus_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/timer_widget_info" />
+        </receiver>
+        <receiver android:name=".ReelsWidgetProvider" android:exported="true"
+            android:label="@string/widget_reels_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_reels_info" />
+        </receiver>
+        <receiver android:name=".HabitsWidgetProvider" android:exported="true"
+            android:label="@string/widget_habits_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_habits_info" />
         </receiver>
 
         <!-- MANDATORY FIXED ADDITION: Captures background clicks (+/- button taps) from the widget provider -->

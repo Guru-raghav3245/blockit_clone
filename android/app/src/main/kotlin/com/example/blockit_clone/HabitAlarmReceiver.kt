@@ -23,7 +23,7 @@ class HabitAlarmReceiver : BroadcastReceiver() {
             for (k in intArrayOf(HabitAlarms.START, HabitAlarms.REMIND, HabitAlarms.NUDGE))
                 nm.cancel(id.hashCode() * 3 + k)
             HabitAlarms.scheduleAll(context) // done today -> next alarms are tomorrow's
-            TimerWidgetProvider.refresh(context)
+            Widgets.refreshAll(context)
             return
         }
         val name = intent.getStringExtra("name") ?: "Habit"
@@ -62,6 +62,7 @@ class HabitAlarmReceiver : BroadcastReceiver() {
 
         if (autoLaunch) try { context.startActivity(open) } catch (_: Exception) {}
         if (kind == HabitAlarms.START) HabitAlarms.scheduleAll(context) // roll the alarms forward to tomorrow
+        Widgets.refreshAll(context) // habit status on the widget changes with the alarm
     }
 
     companion object {

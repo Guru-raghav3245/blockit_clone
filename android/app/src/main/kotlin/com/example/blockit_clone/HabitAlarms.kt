@@ -116,20 +116,9 @@ object HabitAlarms {
         }
     }
 
-    /** One line for the home-screen widget. */
-    fun widgetLabel(c: Context): String {
+    /** Habits whose challenge is still running (shown on the Habits widget). */
+    fun activeHabits(c: Context): List<JSONObject> {
         val a = habits(c)
-        var best: Pair<Long, String>? = null
-        var total = 0; var done = 0
-        for (i in 0 until a.length()) {
-            val h = a.getJSONObject(i)
-            if (archived(h)) continue
-            total++
-            if (doneToday(h)) done++
-            val s = nextStart(h)
-            if (best == null || s.timeInMillis < best.first)
-                best = s.timeInMillis to "${h.getString("name")} ${android.text.format.DateFormat.format("h:mm a", s)}"
-        }
-        return if (total == 0) "" else "Next: ${best!!.second} · $done/$total today"
+        return (0 until a.length()).map { a.getJSONObject(it) }.filter { !archived(it) }
     }
 }

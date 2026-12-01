@@ -82,7 +82,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "rescheduleHabitAlarms" -> {
                     HabitAlarms.scheduleAll(this)
-                    TimerWidgetProvider.refresh(this)
+                    Widgets.refreshAll(this)
                     result.success(true)
                 }
                 "cancelHabitNudge" -> {
@@ -155,12 +155,11 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "enableReelsBlocking" -> {
-                    val enable = call.argument<Boolean>("enable") ?: false
-                    BlockitAccessibilityService.isReelsBlockingEnabled = enable
+                    ReelsBlock.set(this, call.argument<Boolean>("enable") ?: false)
                     result.success(true)
                 }
                 "isReelsBlockingEnabled" -> {
-                    result.success(BlockitAccessibilityService.isReelsBlockingEnabled)
+                    result.success(ReelsBlock.isOn(this))
                 }
                 "isNotificationAccessEnabled" -> {
                     result.success(isNotificationListenerEnabled())

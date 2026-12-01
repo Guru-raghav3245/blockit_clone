@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import '../core/utils/haptics.dart';
 import '../core/utils/platform_channel_helper.dart';
+import '../core/utils/widget_helper.dart';
 import '../models/freedom_session.dart';
 import 'stats_provider.dart';
 import 'habit_provider.dart';
@@ -87,6 +88,7 @@ class SessionProvider extends ChangeNotifier {
       _isSessionActive = true;
       _isLocking = false;
       notifyListeners();
+      WidgetHelper.updateSession(_sessionStartTime, _sessionEndTime);
 
       Navigator.push(
         context,
@@ -158,6 +160,7 @@ class SessionProvider extends ChangeNotifier {
         usedParachute: false,
       ),
     );
+    WidgetHelper.updateSession(null, null);
     if (habitId != null && context.mounted) {
       await context.read<HabitProvider>().markDone(habitId);
     }
@@ -221,6 +224,7 @@ class SessionProvider extends ChangeNotifier {
         usedParachute: true,
       ),
     );
+    WidgetHelper.updateSession(null, null);
     if (habitId != null && context.mounted) {
       await context.read<HabitProvider>().markFailed(habitId);
     }
