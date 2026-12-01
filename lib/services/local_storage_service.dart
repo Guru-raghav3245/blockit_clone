@@ -88,6 +88,7 @@ class LocalStorageService {
 
   static Future<void> syncNativeReelsFreeTimeBuffer() async {
     final prefs = await _prefs;
+    await prefs.reload(); // the accessibility service appends to this natively
     final String rawBufferJson =
         prefs.getString('native_reels_free_time_buffer') ?? '[]';
     if (rawBufferJson == '[]') return;

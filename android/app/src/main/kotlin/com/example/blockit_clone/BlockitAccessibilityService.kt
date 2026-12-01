@@ -25,6 +25,7 @@ class BlockitAccessibilityService : AccessibilityService() {
         var isGeneralBlockingEnabled = false
         var isReelsBlockingEnabled = false
         var instance: BlockitAccessibilityService? = null
+        private const val BUFFER_KEY = "flutter.native_reels_free_time_buffer"
     }
 
     private var overlayView: View? = null
@@ -53,6 +54,7 @@ class BlockitAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         isReelsBlockingEnabled = ReelsBlock.isOn(this)
+        migrateOldBuffer()
         Widgets.refreshAll(this) // Reels widget leaves its "set up" state
         serviceInfo = serviceInfo.apply {
             eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
@@ -85,8 +87,8 @@ class BlockitAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 1. Session tracking allocation architecture
-        if (packageName == "com.instagram.android") {
+        // 1. Reels-free time: only Instagram use while the blocker is on counts
+        if (packageName == "com.instagram.android" && isReelsBlockingEnabled) {
             if (instagramSessionStart == 0L) {
                 instagramSessionStart = System.currentTimeMillis()
             }
@@ -167,10 +169,27 @@ class BlockitAccessibilityService : AccessibilityService() {
         }
     }
 
+    // Flutter's shared_preferences file (keys prefixed "flutter."), which is where Dart's
+    // LocalStorageService.syncNativeReelsFreeTimeBuffer reads the buffer from.
+    private fun flutterPrefs() =
+        applicationContext.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+
+    /** Older builds wrote the buffer to the home_widget prefs, which Dart never read; move it over. */
+    private fun migrateOldBuffer() {
+        val old = HomeWidgetPlugin.getData(applicationContext)
+        val stale = JSONArray(old.getString("native_reels_free_time_buffer", "[]") ?: "[]")
+        if (stale.length() == 0) return
+        val prefs = flutterPrefs()
+        val merged = JSONArray(prefs.getString(BUFFER_KEY, "[]") ?: "[]")
+        for (i in 0 until stale.length()) merged.put(stale.getJSONObject(i))
+        prefs.edit().putString(BUFFER_KEY, merged.toString()).commit()
+        old.edit().remove("native_reels_free_time_buffer").apply()
+    }
+
     private fun commitCleanTimeToBuffer(minutes: Int) {
         try {
-            val widgetData = HomeWidgetPlugin.getData(applicationContext)
-            val currentBufferJson = widgetData.getString("native_reels_free_time_buffer", "[]") ?: "[]"
+            val prefs = flutterPrefs()
+            val currentBufferJson = prefs.getString(BUFFER_KEY, "[]") ?: "[]"
             val jsonArray = JSONArray(currentBufferJson)
             
             val recordObject = JSONObject().apply {
@@ -179,7 +198,7 @@ class BlockitAccessibilityService : AccessibilityService() {
             }
             jsonArray.put(recordObject)
             
-            widgetData.edit().putString("native_reels_free_time_buffer", jsonArray.toString()).apply()
+            prefs.edit().putString(BUFFER_KEY, jsonArray.toString()).apply()
             Log.d("Blockit", "Successfully cached $minutes clean reels-free minutes to disk buffer")
         } catch (e: Exception) {
             Log.e("Blockit", "Failed to compile native time buffer map array: ${e.message}")
