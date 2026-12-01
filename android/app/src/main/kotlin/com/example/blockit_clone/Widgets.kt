@@ -73,6 +73,23 @@ object Widgets {
         }
     }
 
+    /** Reels-free minutes today: synced records (ISO timestamps) plus the not-yet-synced native buffer (ms). */
+    fun reelsFreeMinutesToday(c: Context): Int {
+        val prefs = c.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val today = HabitAlarms.dayKey(Calendar.getInstance())
+        fun arr(key: String) = try {
+            JSONArray(prefs.getString(key, "[]") ?: "[]").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val synced = arr("flutter.reels_free_time_list")
+            .filter { it.optString("timestamp").startsWith(today) }.sumOf { it.optInt("durationMinutes") }
+        val pending = arr("flutter.native_reels_free_time_buffer").filter {
+            HabitAlarms.dayKey(Calendar.getInstance().apply { timeInMillis = it.optLong("timestamp") }) == today
+        }.sumOf { it.optInt("durationMinutes") }
+        return synced + pending
+    }
+
     fun formatMinutes(m: Int) = when {
         m < 60 -> "${m}m"
         m % 60 == 0 -> "${m / 60}h"

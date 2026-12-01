@@ -1,78 +1,132 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Shown over Instagram when a Reel is intercepted. Mirrors the app: warm charcoal, peach accent,
+     letter-spaced muted labels, bordered card, pill primary button. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FA000000">
+    android:background="#F5151211"
+    android:clickable="true">
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:id="@+id/overlay_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
+        android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:gravity="center"
-        android:padding="32dp">
+        android:paddingStart="28dp"
+        android:paddingEnd="28dp">
+
+        <ImageView
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:background="@drawable/overlay_icon_box"
+            android:padding="24dp"
+            android:src="@drawable/ic_w_shield"
+            android:tint="#EED2C2"
+            android:importantForAccessibility="no" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🛡️"
-            android:textSize="64sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Reels Blocked by blockit"
-            android:textColor="#FFFFFF"
-            android:textSize="24sp"
+            android:layout_marginTop="28dp"
+            android:text="REELS BLOCKED"
+            android:textColor="#8A8380"
+            android:textSize="13sp"
             android:textStyle="bold"
-            android:layout_marginTop="16dp" />
+            android:letterSpacing="0.15" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Good choice. Stay focused on your goals."
-            android:textColor="#CCCCCC"
-            android:textSize="15sp"
-            android:layout_marginTop="8dp"
-            android:gravity="center" />
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="Back to your feed"
+            android:textColor="#FFFFFF"
+            android:textSize="28sp"
+            android:textStyle="bold" />
 
-        <LinearLayout
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.3"
+            android:text="Reels are off while blockit is on.\nNo endless scroll this time."
+            android:textColor="#B3FFFFFF"
+            android:textSize="15sp" />
+
+        <!-- Today's reels-free time; hidden when there's nothing yet -->
+        <LinearLayout
+            android:id="@+id/overlay_stat"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
+            android:background="@drawable/widget_bg"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:layout_marginTop="36dp"
-            android:gravity="center">
+            android:padding="20dp">
 
-            <!-- Close Modal Button -->
-            <Button
-                android:id="@+id/btn_dismiss_overlay"
-                android:layout_width="wrap_content"
+            <ImageView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/widget_icon_box"
+                android:padding="12dp"
+                android:src="@drawable/ic_w_timer"
+                android:tint="#EED2C2"
+                android:importantForAccessibility="no" />
+
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="CLOSE"
-                android:textColor="#FFFFFF"
-                android:backgroundTint="#333333"
-                android:textStyle="bold"
-                android:layout_marginEnd="12dp"
-                android:paddingStart="20dp"
-                android:paddingEnd="20dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp" />
+                android:layout_marginStart="16dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-            <!-- Open blockit Application Button (Peach color hex: #EED2C2) -->
-            <Button
-                android:id="@+id/btn_open_blockit"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="OPEN BLOCKIT"
-                android:textColor="#000000"
-                android:backgroundTint="#EED2C2"
-                android:textStyle="bold"
-                android:paddingStart="20dp"
-                android:paddingEnd="20dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp" />
+                <TextView
+                    android:id="@+id/overlay_stat_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="#EED2C2"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
 
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Reels-free Instagram today"
+                    android:textColor="#B3FFFFFF"
+                    android:textSize="13sp" />
+            </LinearLayout>
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/btn_dismiss_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="32dp"
+            android:background="@drawable/widget_pill"
+            android:gravity="center"
+            android:text="Got it"
+            android:textColor="#151211"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/btn_open_blockit"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="Open blockit"
+            android:textColor="#EED2C2"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:clickable="true"
+            android:focusable="true" />
     </LinearLayout>
 </FrameLayout>

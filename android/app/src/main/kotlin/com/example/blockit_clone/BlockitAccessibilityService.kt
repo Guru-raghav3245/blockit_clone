@@ -14,7 +14,6 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.Button
 import org.json.JSONArray
 import org.json.JSONObject
 import es.antonborri.home_widget.HomeWidgetPlugin
@@ -256,7 +255,11 @@ class BlockitAccessibilityService : AccessibilityService() {
             val inflater = LayoutInflater.from(this)
             overlayView = inflater.inflate(R.layout.reels_blocked_overlay, null)
 
-            val openAppButton = overlayView?.findViewById<Button>(R.id.btn_open_blockit)
+            val today = Widgets.reelsFreeMinutesToday(this)
+            overlayView?.findViewById<View>(R.id.overlay_stat)?.visibility = if (today > 0) View.VISIBLE else View.GONE
+            overlayView?.findViewById<android.widget.TextView>(R.id.overlay_stat_value)?.text = Widgets.formatMinutes(today)
+
+            val openAppButton = overlayView?.findViewById<View>(R.id.btn_open_blockit)
             openAppButton?.setOnClickListener {
                 removeOverlay()
                 val launchIntent = packageManager.getLaunchIntentForPackage("com.example.blockit_clone")
@@ -266,7 +269,7 @@ class BlockitAccessibilityService : AccessibilityService() {
                 }
             }
 
-            val dismissButton = overlayView?.findViewById<Button>(R.id.btn_dismiss_overlay)
+            val dismissButton = overlayView?.findViewById<View>(R.id.btn_dismiss_overlay)
             dismissButton?.setOnClickListener {
                 removeOverlay()
             }
@@ -280,6 +283,15 @@ class BlockitAccessibilityService : AccessibilityService() {
                 gravity = Gravity.CENTER
             }
             (getSystemService(WINDOW_SERVICE) as WindowManager).addView(overlayView, params)
+
+            // Same entrance as the app's FadeSlideIn: fade in while rising 24dp, ease-out cubic.
+            overlayView?.alpha = 0f
+            overlayView?.animate()?.alpha(1f)?.setDuration(220)?.start()
+            overlayView?.findViewById<View>(R.id.overlay_content)?.apply {
+                translationY = 24 * resources.displayMetrics.density
+                animate().translationY(0f).setDuration(380)
+                    .setInterpolator(android.view.animation.PathInterpolator(0.33f, 1f, 0.68f, 1f)).start()
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -288,8 +300,8 @@ class BlockitAccessibilityService : AccessibilityService() {
     private fun removeOverlay() {
         try {
             overlayView?.let {
-                it.findViewById<Button>(R.id.btn_open_blockit)?.setOnClickListener(null)
-                it.findViewById<Button>(R.id.btn_dismiss_overlay)?.setOnClickListener(null)
+                it.findViewById<View>(R.id.btn_open_blockit)?.setOnClickListener(null)
+                it.findViewById<View>(R.id.btn_dismiss_overlay)?.setOnClickListener(null)
                 (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it)
                 overlayView = null
             }
