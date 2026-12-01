@@ -81,8 +81,12 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "rescheduleHabitAlarms" -> {
-                    HabitAlarms.scheduleAll(this)
-                    Widgets.refreshAll(this)
+                    // ~18 AlarmManager IPCs + a widget update: 20-50ms, enough to drop frames on
+                    // the main thread (Flutter's UI runs on it too), so do it in the background.
+                    Thread {
+                        HabitAlarms.scheduleAll(applicationContext)
+                        Widgets.refreshAll(applicationContext)
+                    }.start()
                     result.success(true)
                 }
                 "cancelHabitNudge" -> {

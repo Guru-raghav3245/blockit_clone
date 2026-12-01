@@ -19,9 +19,12 @@ class HabitProvider extends ChangeNotifier {
 
   /// Picks up days marked from the notification "Done" action while the app was in the
   /// background, and pushes them to the cloud.
+  /// Native already re-armed the alarms when it wrote the change, so no reschedule here.
   Future<void> reload() async {
     final before = _encoded;
-    await load();
+    habits = await LocalStorageService.getHabits()
+      ..sort((a, b) => a.startMinuteOfDay.compareTo(b.startMinuteOfDay));
+    notifyListeners();
     if (_encoded != before) _push();
   }
 
