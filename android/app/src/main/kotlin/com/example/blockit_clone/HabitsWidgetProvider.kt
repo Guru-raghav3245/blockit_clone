@@ -1,8 +1,10 @@
 package com.example.blockit_clone
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
@@ -25,28 +27,29 @@ class HabitsWidgetProvider : AppWidgetProvider() {
 
         private enum class State { DONE, FAILED, NOW, MISSED, UPCOMING }
 
-        private class Item(val h: JSONObject, val state: State, val startMin: Int) {
+        // day = the day this window belongs to (yesterday's while a past-midnight window is still open).
+        private class Item(val h: JSONObject, val state: State, val startMs: Long, val day: String) {
+            val startMin: Int get() = h.getInt("startHour") * 60 + h.getInt("startMinute")
             val id: String get() = h.getString("id")
             val name: String get() = h.getString("name")
         }
 
         private fun today(c: Context): List<Item> {
-            val now = Calendar.getInstance()
-            val nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-            val key = HabitAlarms.dayKey(now)
+            val now = System.currentTimeMillis()
             return HabitAlarms.activeHabits(c).map { h ->
-                val start = h.getInt("startHour") * 60 + h.getInt("startMinute")
-                val end = start + h.getInt("durationMinutes")
-                fun has(f: String) = h.optJSONArray(f)?.let { a -> (0 until a.length()).any { a.getString(it) == key } } == true
+                val day = HabitAlarms.currentDay(h)
+                val end = HabitAlarms.windowEnd(h, day)
+                val start = end - h.getInt("durationMinutes") * 60000L
+                fun has(f: String) = h.optJSONArray(f)?.let { a -> (0 until a.length()).any { a.getString(it) == day } } == true
                 val state = when {
                     has("completedDays") -> State.DONE
                     has("failedDays") -> State.FAILED
-                    nowMin in start until end -> State.NOW
-                    nowMin >= end -> State.MISSED
+                    now in start until end -> State.NOW
+                    now >= end -> State.MISSED
                     else -> State.UPCOMING
                 }
-                Item(h, state, start)
-            }.sortedBy { it.startMin }
+                Item(h, state, start, day)
+            }.sortedBy { it.startMs }
         }
 
         private fun time(min: Int): String {
@@ -74,7 +77,7 @@ class HabitsWidgetProvider : AppWidgetProvider() {
 
             // Header ~62dp, each row 46dp. Prefer showing what's still to do when not all fit.
             val fit = if (h <= 0) 2 else ((h - 62) / 46).coerceIn(0, ROWS.size)
-            val shown = (pending + items.filter { it !in pending }).take(fit).sortedBy { it.startMin }
+            val shown = (pending + items.filter { it !in pending }).take(fit).sortedBy { it.startMs }
             v.setViewVisibility(R.id.habits_next, if (shown.isEmpty() || items.isEmpty()) View.VISIBLE else View.GONE)
 
             for (i in ROWS.indices) {
@@ -90,18 +93,20 @@ class HabitsWidgetProvider : AppWidgetProvider() {
                 })
                 val (label, color) = when (it.state) {
                     State.DONE -> "Done" to Widgets.GREEN
-                    State.FAILED -> "Missed" to Widgets.RED
+                    State.FAILED, State.MISSED -> "Missed" to Widgets.RED
                     State.NOW -> "Now" to Widgets.PEACH
                     else -> time(it.startMin) to Widgets.MUTED
                 }
                 v.setTextViewText(TIMES[i], label)
                 v.setTextColor(TIMES[i], color)
-                // Missed-by-time can still be marked done (e.g. the tablet was taken late); given-up days can't.
-                val canMark = it.state != State.DONE && it.state != State.FAILED
+                // Done early or during the window is fine; once the window has closed it can't be ticked.
+                val canMark = it.state == State.UPCOMING || it.state == State.NOW
                 v.setViewVisibility(DONES[i], if (canMark) View.VISIBLE else View.GONE)
                 if (canMark) {
-                    v.setOnClickPendingIntent(DONES[i], Widgets.broadcast(
-                        c, HabitAlarmReceiver::class.java, HabitAlarmReceiver.ACTION_DONE, it.id.hashCode(), it.id))
+                    v.setOnClickPendingIntent(DONES[i], PendingIntent.getBroadcast(c, it.id.hashCode(),
+                        Intent(c, HabitAlarmReceiver::class.java).setAction(HabitAlarmReceiver.ACTION_DONE)
+                            .putExtra("id", it.id).putExtra("day", it.day),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                 }
             }
             v.setOnClickPendingIntent(R.id.widget_root, Widgets.openApp(c))

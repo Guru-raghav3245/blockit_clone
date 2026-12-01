@@ -44,10 +44,10 @@ object Widgets {
         Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    fun broadcast(c: Context, cls: Class<*>, action: String, code: Int, extra: String? = null): PendingIntent =
+    fun broadcast(c: Context, cls: Class<*>, action: String, code: Int): PendingIntent =
         PendingIntent.getBroadcast(
             c, code,
-            Intent(c, cls).setAction(action).apply { if (extra != null) putExtra("id", extra) },
+            Intent(c, cls).setAction(action),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     fun accessibilityEnabled(c: Context): Boolean {

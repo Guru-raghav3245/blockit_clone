@@ -162,7 +162,7 @@ class SessionProvider extends ChangeNotifier {
     );
     WidgetHelper.updateSession(null, null);
     if (habitId != null && context.mounted) {
-      await context.read<HabitProvider>().markDone(habitId);
+      await context.read<HabitProvider>().markDone(habitId, savedStartTime);
     }
 
     await PlatformChannelHelper.wakeScreen();
@@ -226,7 +226,7 @@ class SessionProvider extends ChangeNotifier {
     );
     WidgetHelper.updateSession(null, null);
     if (habitId != null && context.mounted) {
-      await context.read<HabitProvider>().markFailed(habitId);
+      await context.read<HabitProvider>().markFailed(habitId, savedStartTime);
     }
 
     await _restoreReels();

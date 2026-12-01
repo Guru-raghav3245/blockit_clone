@@ -83,10 +83,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final due = session.isSessionActive || session.isLocking
         ? null
         : habits.dueHabit(now);
-    final key = due == null ? '' : '${due.id}-${Habit.dayKey(now)}';
+    final key = due == null ? '' : '${due.id}-${Habit.dayKey(due.dayOf(now))}';
     if (due != null && _habitAttempted.add(key)) {
       // Late arrival gets only the remaining time. ponytail: rounded up to whole minutes.
-      final seconds = due.windowEnd(now).difference(now).inSeconds;
+      final seconds = due.windowEnd(due.dayOf(now)).difference(now).inSeconds;
       final minutes = (seconds / 60).ceil().clamp(1, due.durationMinutes);
       session
           .startSession(

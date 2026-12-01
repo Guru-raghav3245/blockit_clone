@@ -156,9 +156,9 @@ class _TodaySummary extends StatelessWidget {
         habits
             .where(
               (h) =>
-                  !h.isCompletedOn(now) &&
-                  !h.isFailedOn(now) &&
-                  h.windowEnd(now).isAfter(now),
+                  !h.isCompletedOn(h.dayOf(now)) &&
+                  !h.isFailedOn(h.dayOf(now)) &&
+                  h.windowEnd(h.dayOf(now)).isAfter(now),
             )
             .toList()
           ..sort((a, b) => a.startMinuteOfDay.compareTo(b.startMinuteOfDay));
@@ -243,8 +243,9 @@ class _HabitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final archived = habit.isArchivedAt(now);
-    final done = habit.isCompletedOn(now);
-    final failed = habit.isFailedOn(now);
+    final today = habit.dayOf(now); // the day a past-midnight window belongs to
+    final done = habit.isCompletedOn(today);
+    final failed = habit.isMissedOn(today, now);
     final live = habit.isActiveAt(now) && !done && !failed && !archived;
     final day = (Habit.dateOnly(now).difference(habit.startDate).inDays + 1)
         .clamp(1, habit.targetDays);

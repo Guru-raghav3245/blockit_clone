@@ -42,21 +42,49 @@ object HabitAlarms {
     /** Older saves only have reminderEnabled, which also gated auto-start. */
     fun autoStart(h: JSONObject) = h.optBoolean("autoStart", h.optBoolean("reminderEnabled", true))
 
-    /** Notification "Done": add today to completedDays in the same JSON Flutter reads. */
-    fun markDoneToday(c: Context, id: String) {
+    /** The window's start on the given day (yyyy-MM-dd). */
+    private fun windowStart(h: JSONObject, day: String): Calendar {
+        val p = day.split("-").map { it.toInt() }
+        return Calendar.getInstance().apply {
+            clear(); set(p[0], p[1] - 1, p[2], h.getInt("startHour"), h.getInt("startMinute"))
+        }
+    }
+
+    /** When the window that started on [day] closes; may be after midnight. */
+    fun windowEnd(h: JSONObject, day: String): Long =
+        windowStart(h, day).timeInMillis + h.getInt("durationMinutes") * 60000L
+
+    /**
+     * Day of the window open now or last opened: a window running past midnight (11:50 PM
+     * for 30 min) still belongs to the day it started until it closes. Same rule as Habit.dayOf.
+     */
+    fun currentDay(h: JSONObject): String {
+        val y = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -1) }
+        return if (System.currentTimeMillis() < windowEnd(h, dayKey(y))) dayKey(y) else dayKey(Calendar.getInstance())
+    }
+
+    /**
+     * Notification/widget "Done" for the window that started on [day], written to the same
+     * JSON Flutter reads. Allowed before or during the window (the task may be done early),
+     * never after it closes.
+     */
+    fun markDone(c: Context, id: String, day: String): Boolean {
         val prefs = c.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
         val a = habits(c)
         for (i in 0 until a.length()) {
             val h = a.getJSONObject(i)
-            if (h.getString("id") != id || doneToday(h)) continue
-            h.getJSONArray("completedDays").put(dayKey(Calendar.getInstance()))
+            if (h.getString("id") != id || doneOn(h, day)) continue
+            if (System.currentTimeMillis() >= windowEnd(h, day)) return false
+            h.getJSONArray("completedDays").put(day)
+            prefs.edit().putString("flutter.habits_list", a.toString()).commit()
+            return true
         }
-        prefs.edit().putString("flutter.habits_list", a.toString()).commit()
+        return false
     }
 
-    fun doneToday(h: JSONObject): Boolean {
-        val k = dayKey(Calendar.getInstance())
-        fun has(f: String) = (0 until h.getJSONArray(f).length()).any { h.getJSONArray(f).getString(it) == k }
+    /** Completed or given up on [day]. */
+    fun doneOn(h: JSONObject, day: String): Boolean {
+        fun has(f: String) = h.optJSONArray(f)?.let { a -> (0 until a.length()).any { a.getString(it) == day } } == true
         return has("completedDays") || has("failedDays")
     }
 
@@ -68,13 +96,15 @@ object HabitAlarms {
         val c = Calendar.getInstance()
         c.set(Calendar.HOUR_OF_DAY, h.getInt("startHour")); c.set(Calendar.MINUTE, h.getInt("startMinute"))
         c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
-        if (!c.after(Calendar.getInstance()) || doneToday(h)) c.add(Calendar.DAY_OF_MONTH, 1)
+        if (!c.after(Calendar.getInstance()) || doneOn(h, dayKey(c))) c.add(Calendar.DAY_OF_MONTH, 1)
         return c
     }
 
-    private fun pending(c: Context, id: String, name: String, kind: Int): PendingIntent {
+    // day = the day this alarm's window starts, so a reminder at 11:57 PM for a 12:02 AM habit
+    // (or a nudge after midnight) refers to the right window.
+    private fun pending(c: Context, id: String, name: String, kind: Int, day: String = ""): PendingIntent {
         val i = Intent(c, HabitAlarmReceiver::class.java)
-            .putExtra("id", id).putExtra("name", name).putExtra("kind", kind)
+            .putExtra("id", id).putExtra("name", name).putExtra("kind", kind).putExtra("day", day)
         return PendingIntent.getBroadcast(c, id.hashCode() * 3 + kind, i,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
@@ -103,16 +133,18 @@ object HabitAlarms {
             val id = h.getString("id"); val name = h.getString("name")
             cancel(c, id)
             if (archived(h)) continue
-            val start = nextStart(h).timeInMillis
+            val next = nextStart(h)
+            val start = next.timeInMillis
+            val day = dayKey(next)
             val show = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             try {
-                am.setAlarmClock(AlarmManager.AlarmClockInfo(start, show), pending(c, id, name, START))
+                am.setAlarmClock(AlarmManager.AlarmClockInfo(start, show), pending(c, id, name, START, day))
             } catch (_: SecurityException) {
                 // ponytail: exact-alarm access denied; inexact start until it is granted
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, start, pending(c, id, name, START))
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, start, pending(c, id, name, START, day))
             }
-            if (start - 5 * 60000L > now) setExact(am, start - 5 * 60000L, pending(c, id, name, REMIND))
-            setExact(am, start + 5 * 60000L, pending(c, id, name, NUDGE))
+            if (start - 5 * 60000L > now) setExact(am, start - 5 * 60000L, pending(c, id, name, REMIND, day))
+            setExact(am, start + 5 * 60000L, pending(c, id, name, NUDGE, day))
         }
     }
 

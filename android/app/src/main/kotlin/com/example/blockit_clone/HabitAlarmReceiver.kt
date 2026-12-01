@@ -16,22 +16,25 @@ import android.content.Intent
 class HabitAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra("id") ?: return
+        val h = HabitAlarms.find(context, id) ?: return // habit was deleted; ignore the stale alarm
+        // Alarms armed before this field existed have no day; they are for the current window.
+        val day = intent.getStringExtra("day")?.takeIf { it.isNotEmpty() } ?: HabitAlarms.currentDay(h)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (intent.action == ACTION_DONE) {
-            HabitAlarms.markDoneToday(context, id)
+            HabitAlarms.markDone(context, id, day) // no-op once the window has closed
             for (k in intArrayOf(HabitAlarms.START, HabitAlarms.REMIND, HabitAlarms.NUDGE))
                 nm.cancel(id.hashCode() * 3 + k)
-            HabitAlarms.scheduleAll(context) // done today -> next alarms are tomorrow's
+            HabitAlarms.scheduleAll(context) // that window is done -> arm the next one
             Widgets.refreshAll(context)
             return
         }
         val name = intent.getStringExtra("name") ?: "Habit"
         val kind = intent.getIntExtra("kind", HabitAlarms.START)
 
-        val h = HabitAlarms.find(context, id) ?: return // habit was deleted; ignore the stale alarm
-        if (kind == HabitAlarms.NUDGE &&
-            (HabitAlarms.doneToday(h) || BlockitAccessibilityService.isGeneralBlockingEnabled)) return
+        val end = HabitAlarms.windowEnd(h, day)
+        if (kind == HabitAlarms.NUDGE && (HabitAlarms.doneOn(h, day) ||
+                BlockitAccessibilityService.isGeneralBlockingEnabled || System.currentTimeMillis() >= end)) return
         val autoLaunch = kind == HabitAlarms.START && HabitAlarms.autoStart(h)
 
         val open = Intent(context, MainActivity::class.java).addFlags(
@@ -52,10 +55,12 @@ class HabitAlarmReceiver : BroadcastReceiver() {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title).setContentText(text)
             .setContentIntent(tap).setAutoCancel(true)
+            // Done is only valid until the window closes, so the notification goes away then.
+            .setTimeoutAfter((end - System.currentTimeMillis()).coerceAtLeast(1))
             .addAction(Notification.Action.Builder(
                 android.graphics.drawable.Icon.createWithResource(context, R.mipmap.ic_launcher), "Done",
                 PendingIntent.getBroadcast(context, id.hashCode(),
-                    Intent(context, HabitAlarmReceiver::class.java).setAction(ACTION_DONE).putExtra("id", id),
+                    Intent(context, HabitAlarmReceiver::class.java).setAction(ACTION_DONE).putExtra("id", id).putExtra("day", day),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
         if (autoLaunch) n.setCategory(Notification.CATEGORY_ALARM).setFullScreenIntent(tap, true)
         nm.notify(id.hashCode() * 3 + kind, n.build())

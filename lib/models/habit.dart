@@ -50,22 +50,24 @@ class Habit {
   DateTime windowEnd(DateTime day) =>
       windowStart(day).add(Duration(minutes: durationMinutes));
 
+  /// The day whose window is open now or last opened. A window running past midnight
+  /// (11:50 PM for 30 min) still belongs to the day it started until it closes at 12:20 AM.
+  DateTime dayOf(DateTime now) {
+    final yesterday = dateOnly(now).subtract(const Duration(days: 1));
+    return now.isBefore(windowEnd(yesterday)) ? yesterday : dateOnly(now);
+  }
+
   bool isActiveAt(DateTime now) {
-    final s = windowStart(now);
-    return !now.isBefore(s) &&
-        now.isBefore(s.add(Duration(minutes: durationMinutes)));
+    final d = dayOf(now);
+    return !now.isBefore(windowStart(d)) && now.isBefore(windowEnd(d));
   }
 
   bool isCompletedOn(DateTime d) => completedDays.contains(dayKey(d));
   bool isFailedOn(DateTime d) => failedDays.contains(dayKey(d));
 
-  /// Past days with no completion, plus today if it was given up.
-  bool isMissedOn(DateTime d, DateTime now) {
-    if (isCompletedOn(d)) return false;
-    final day = dateOnly(d);
-    final today = dateOnly(now);
-    return day.isBefore(today) || (day == today && isFailedOn(d));
-  }
+  /// Not completed, and either given up or its window has closed.
+  bool isMissedOn(DateTime d, DateTime now) =>
+      !isCompletedOn(d) && (isFailedOn(d) || !now.isBefore(windowEnd(d)));
 
   /// Ends the day before `startDate + targetDays` begins.
   bool isArchivedAt(DateTime now) =>

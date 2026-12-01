@@ -43,8 +43,8 @@ class HabitProvider extends ChangeNotifier {
   /// First habit whose window is open now and hasn't been completed or given up today.
   Habit? dueHabit(DateTime now) {
     for (final h in active) {
-      if (h.isActiveAt(now) && !h.isCompletedOn(now) && !h.isFailedOn(now))
-        return h;
+      final d = h.dayOf(now);
+      if (h.isActiveAt(now) && !h.isCompletedOn(d) && !h.isFailedOn(d)) return h;
     }
     return null;
   }
@@ -53,9 +53,12 @@ class HabitProvider extends ChangeNotifier {
   DateTime? nextBoundary(DateTime now) {
     DateTime? next;
     for (final h in active) {
-      if (h.isCompletedOn(now) || h.isFailedOn(now)) continue;
-      for (final t in [h.windowStart(now), h.windowEnd(now)]) {
-        if (t.isAfter(now) && (next == null || t.isBefore(next))) next = t;
+      for (final offset in const [-1, 0, 1]) {
+        final d = Habit.dateOnly(now).add(Duration(days: offset));
+        if (h.isCompletedOn(d) || h.isFailedOn(d)) continue;
+        for (final t in [h.windowStart(d), h.windowEnd(d)]) {
+          if (t.isAfter(now) && (next == null || t.isBefore(next))) next = t;
+        }
       }
     }
     return next;
@@ -86,23 +89,28 @@ class HabitProvider extends ChangeNotifier {
     await _commit(habits.where((h) => h.id != id).toList());
   }
 
-  Future<void> markDone(String id) => _markDay(id, done: true);
+  /// [startedAt] is when the habit's session started; it picks the day the window belongs to
+  /// (a session ending at 12:20 AM for an 11:50 PM habit counts for the day before).
+  Future<void> markDone(String id, DateTime startedAt) =>
+      _markDay(id, startedAt, done: true);
 
-  Future<void> markFailed(String id) => _markDay(id, done: false);
+  Future<void> markFailed(String id, DateTime startedAt) =>
+      _markDay(id, startedAt, done: false);
 
-  Future<void> _markDay(String id, {required bool done}) {
-    final key = Habit.dayKey(DateTime.now());
+  Future<void> _markDay(String id, DateTime startedAt, {required bool done}) {
     return _commit([
       for (final h in habits)
         if (h.id != id)
           h
         else
-          h.copyWith(
-            completedDays: done ? {...h.completedDays, key} : null,
-            failedDays: done ? null : {...h.failedDays, key},
-          ),
+          _withDay(h, Habit.dayKey(h.dayOf(startedAt)), done),
     ]);
   }
+
+  static Habit _withDay(Habit h, String key, bool done) => h.copyWith(
+    completedDays: done ? {...h.completedDays, key} : null,
+    failedDays: done ? null : {...h.failedDays, key},
+  );
 
   Future<void> _commit(List<Habit> next) async {
     habits = next
