@@ -8,6 +8,7 @@ import '../../models/habit.dart';
 import '../../providers/habit_provider.dart';
 import '../../core/utils/platform_channel_helper.dart';
 import 'habit_edit_screen.dart';
+import 'habit_ui.dart';
 
 class HabitsScreen extends StatefulWidget {
   const HabitsScreen({super.key});
@@ -76,6 +77,9 @@ class _HabitsScreenState extends State<HabitsScreen>
       if (needsLock && !_accessibility) 'accessibility service',
     ];
 
+    var i = 0; // stagger index
+    Widget fade(Widget w) => FadeSlideIn(index: i++, child: w);
+
     return Scaffold(
       backgroundColor: AppConstants.backgroundColor,
       appBar: AppBar(
@@ -88,84 +92,148 @@ class _HabitsScreenState extends State<HabitsScreen>
               Icons.add_rounded,
               color: AppConstants.primaryAccent,
             ),
-            onPressed: () => Navigator.of(
-              context,
-            ).push(AppRoutes.fadeSlide(const HabitEditScreen())),
+            onPressed: () => _openEditor(context),
           ),
         ],
       ),
       body: provider.habits.isEmpty
-          ? const Center(
-              child: Text(
-                'No habits yet.\nTap + to add one.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppConstants.textMuted),
-              ),
-            )
+          ? _EmptyState(onAdd: () => _openEditor(context))
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 120),
               children: [
                 if (missing.isNotEmpty)
-                  Pressable(
-                    onTap: () => _fixNext(needsLock),
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: Colors.orange.withOpacity(0.5),
+                  fade(
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: HabitCardBox(
+                        onTap: () => _fixNext(needsLock),
+                        borderColor: AppConstants.primaryAccent.withOpacity(
+                          0.4,
                         ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.warning_amber_rounded,
-                            color: Colors.orange,
+                        child: HabitTileRow(
+                          icon: Icons.notifications_active_rounded,
+                          title: 'Finish setup',
+                          subtitle:
+                              'Allow ${missing.join(', ')} so habits start on time.',
+                          trailing: const HabitPill(
+                            'Enable',
+                            color: AppConstants.primaryAccent,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Finish setup so habits can start on time: allow ${missing.join(', ')}. Tap to continue.',
-                              style: const TextStyle(
-                                color: AppConstants.textPrimary,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                if (active.isNotEmpty) const _Label('ACTIVE CHALLENGES'),
-                for (final h in active) _HabitCard(habit: h),
-                if (archived.isNotEmpty) const _Label('COMPLETED JOURNEYS'),
-                for (final h in archived) _HabitCard(habit: h),
+                if (active.isNotEmpty) ...[
+                  fade(const HabitSectionLabel('TODAY')),
+                  fade(_TodaySummary(habits: active)),
+                  fade(const HabitSectionLabel('ACTIVE CHALLENGES')),
+                  for (final h in active) fade(_HabitCard(habit: h)),
+                ],
+                if (archived.isNotEmpty) ...[
+                  fade(const HabitSectionLabel('COMPLETED JOURNEYS')),
+                  for (final h in archived) fade(_HabitCard(habit: h)),
+                ],
               ],
             ),
     );
   }
+
+  void _openEditor(BuildContext context, [Habit? habit]) => Navigator.of(
+    context,
+  ).push(AppRoutes.fadeSlide(HabitEditScreen(habit: habit)));
 }
 
-class _Label extends StatelessWidget {
-  final String text;
-  const _Label(this.text);
+/// "2 of 3 done today" with a progress bar and the next habit, like the Stats cards.
+class _TodaySummary extends StatelessWidget {
+  final List<Habit> habits;
+  const _TodaySummary({required this.habits});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-    child: Text(
-      text,
-      style: const TextStyle(
-        color: AppConstants.textMuted,
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.5,
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final done = habits.where((h) => h.isCompletedOn(now)).length;
+    final pending =
+        habits
+            .where(
+              (h) =>
+                  !h.isCompletedOn(now) &&
+                  !h.isFailedOn(now) &&
+                  h.windowEnd(now).isAfter(now),
+            )
+            .toList()
+          ..sort((a, b) => a.startMinuteOfDay.compareTo(b.startMinuteOfDay));
+    final next = pending.isEmpty ? null : pending.first;
+    final big = const TextStyle(
+      fontSize: 36,
+      fontWeight: FontWeight.w900,
+      color: AppConstants.primaryAccent,
+      height: 1,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
+
+    return HabitCardBox(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              CountUp(
+                value: done,
+                builder: (v) => Text('$v', style: big),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4, left: 4),
+                child: Text(
+                  '/ ${habits.length} done',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: AppConstants.primaryAccent.withOpacity(0.7),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: habits.isEmpty ? 0 : done / habits.length),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, _) => LinearProgressIndicator(
+                value: v,
+                minHeight: 8,
+                backgroundColor: AppConstants.borderColor,
+                color: AppConstants.primaryAccent,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            next == null
+                ? done == habits.length
+                      ? 'All habits done for today'
+                      : 'Nothing else scheduled today'
+                : next.isActiveAt(now)
+                ? '${next.name} is on now'
+                : 'Next: ${next.name} at ${_fmtTime(next)}',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppConstants.textSecondary,
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }
+
+String _fmtTime(Habit h) => DateFormat(
+  'h:mm a',
+).format(DateTime(2000, 1, 1, h.startHour, h.startMinute));
 
 class _HabitCard extends StatelessWidget {
   final Habit habit;
@@ -174,100 +242,69 @@ class _HabitCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
+    final archived = habit.isArchivedAt(now);
     final done = habit.isCompletedOn(now);
     final failed = habit.isFailedOn(now);
-    final active =
-        habit.isActiveAt(now) && !done && !failed && !habit.isArchivedAt(now);
-    final (status, color) = active
+    final live = habit.isActiveAt(now) && !done && !failed && !archived;
+    final day = (Habit.dateOnly(now).difference(habit.startDate).inDays + 1)
+        .clamp(1, habit.targetDays);
+    final (String? status, Color color) = archived
+        ? (null, AppConstants.textMuted)
+        : live
         ? ('NOW', AppConstants.successGreen)
         : done
-        ? ('DONE', AppConstants.primaryAccent)
+        ? ('DONE', AppConstants.successGreen)
         : failed
         ? ('MISSED', Colors.redAccent)
-        : ('', AppConstants.textMuted);
-    final time = DateFormat(
-      'h:mm a',
-    ).format(DateTime(2000, 1, 1, habit.startHour, habit.startMinute));
+        : (null, AppConstants.textMuted);
 
-    return Pressable(
-      onTap: () => Navigator.of(
-        context,
-      ).push(AppRoutes.fadeSlide(HabitEditScreen(habit: habit))),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppConstants.cardColor,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: active
-                ? AppConstants.primaryAccent.withOpacity(0.5)
-                : AppConstants.borderColor,
-          ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: HabitCardBox(
+        onTap: () => Navigator.of(
+          context,
+        ).push(AppRoutes.fadeSlide(HabitEditScreen(habit: habit))),
+        borderColor: live ? AppConstants.successGreen.withOpacity(0.4) : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        habit.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppConstants.textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '$time · ${habit.durationMinutes} min${status.isEmpty ? '' : '  ·  $status'}',
-                        style: TextStyle(
-                          color: status.isEmpty
-                              ? AppConstants.textMuted
-                              : color,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
+            HabitTileRow(
+              icon: done
+                  ? Icons.check_rounded
+                  : habit.lockEnabled
+                  ? Icons.lock_clock_rounded
+                  : Icons.timer_outlined,
+              on: !archived,
+              title: habit.name,
+              subtitle: '${_fmtTime(habit)} · ${habit.durationMinutes} min',
+              trailing: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  HabitPill(
+                    '${habit.currentStreak(now)}',
+                    color: AppConstants.primaryAccent,
+                    icon: Icons.local_fire_department_rounded,
                   ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.local_fire_department_rounded,
-                        size: 16,
-                        color: Colors.orange,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${habit.currentStreak(now)}',
-                        style: const TextStyle(
-                          color: Colors.orange,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                  if (status != null) ...[
+                    const SizedBox(height: 6),
+                    HabitPill(status, color: color),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
+            Text(
+              archived
+                  ? '${habit.targetDays} DAYS'
+                  : 'DAY $day OF ${habit.targetDays}',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppConstants.textMuted,
+                letterSpacing: 1.5,
+              ),
+            ),
+            const SizedBox(height: 10),
             HabitHistoryGrid(habit: habit),
           ],
         ),
@@ -276,7 +313,73 @@ class _HabitCard extends StatelessWidget {
   }
 }
 
-/// One cell per challenge day, 7 per row: green done, red missed, outlined today.
+class _EmptyState extends StatelessWidget {
+  final VoidCallback onAdd;
+  const _EmptyState({required this.onAdd});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: FadeSlideIn(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: AppConstants.cardColor,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Icon(
+              Icons.checklist_rounded,
+              size: 32,
+              color: AppConstants.textMuted,
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'No habits yet',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppConstants.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Pick a daily time and build a streak,\none focus session at a time.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              color: AppConstants.textSecondary,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 24),
+          Pressable(
+            onTap: onAdd,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              decoration: BoxDecoration(
+                color: AppConstants.primaryAccent,
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: const Text(
+                'Add a habit',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppConstants.textDark,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// One cell per challenge day, wrapping: green done, red missed, outlined today.
 class HabitHistoryGrid extends StatelessWidget {
   final Habit habit;
   const HabitHistoryGrid({super.key, required this.habit});
@@ -285,37 +388,33 @@ class HabitHistoryGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final today = Habit.dateOnly(now);
+    final s = habit.startDate;
     return Wrap(
-      spacing: 4,
-      runSpacing: 4,
+      spacing: 5,
+      runSpacing: 5,
       children: [
         for (var i = 0; i < habit.targetDays; i++)
           Builder(
             builder: (_) {
-              final s = habit.startDate;
-              final d = DateTime(
-                s.year,
-                s.month,
-                s.day + i,
-              ); // calendar math, DST-safe
+              final d = DateTime(s.year, s.month, s.day + i); // DST-safe
               final isToday = d == today;
               final color = habit.isCompletedOn(d)
                   ? AppConstants.successGreen
                   : habit.isMissedOn(d, now)
-                  ? Colors.redAccent.withOpacity(0.55)
+                  ? Colors.redAccent.withOpacity(0.5)
                   : isToday
                   ? AppConstants.primaryAccent.withOpacity(0.2)
-                  : AppConstants.borderColor.withOpacity(0.6);
+                  : AppConstants.borderColor.withOpacity(0.7);
               return Container(
-                width: 12,
-                height: 12,
+                width: 14,
+                height: 14,
                 decoration: BoxDecoration(
                   color: color,
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: BorderRadius.circular(4),
                   border: isToday
                       ? Border.all(
                           color: AppConstants.primaryAccent,
-                          width: 1.2,
+                          width: 1.5,
                         )
                       : null,
                 ),

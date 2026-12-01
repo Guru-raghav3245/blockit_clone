@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
 import '../../models/habit.dart';
 import '../../providers/habit_provider.dart';
+import '../../core/widgets/motion.dart';
 import 'habit_month_calendar.dart';
+import 'habit_ui.dart';
 
 class HabitEditScreen extends StatefulWidget {
   final Habit? habit;
@@ -121,133 +123,252 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
     }
   }
 
-  InputDecoration _dec(String label) => InputDecoration(
-    labelText: label,
+  // Borderless field that sits inside a card row; errors show as a red outline.
+  InputDecoration _inline({String? hint, String? suffix}) => InputDecoration(
+    hintText: hint,
+    suffixText: suffix,
+    suffixStyle: const TextStyle(color: AppConstants.textMuted, fontSize: 13),
+    isDense: true,
     filled: true,
-    fillColor: AppConstants.cardColor,
+    fillColor: AppConstants.borderColor.withOpacity(0.5),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    errorStyle: const TextStyle(height: 0, fontSize: 0),
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide.none,
     ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: Colors.redAccent),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: Colors.redAccent),
+    ),
+  );
+
+  Widget _numberRow(
+    IconData icon,
+    String title,
+    TextEditingController c,
+    String suffix,
+    String? Function(String?) validator,
+  ) => HabitTileRow(
+    icon: icon,
+    title: title,
+    trailing: SizedBox(
+      width: 112,
+      child: TextFormField(
+        controller: c,
+        keyboardType: TextInputType.number,
+        textAlign: TextAlign.right,
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          color: AppConstants.primaryAccent,
+        ),
+        decoration: _inline(suffix: suffix),
+        validator: validator,
+      ),
+    ),
+  );
+
+  Widget _toggle(
+    IconData icon,
+    String title,
+    String subtitle,
+    bool value,
+    ValueChanged<bool> onChanged,
+  ) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: HabitCardBox(
+      onTap: () => onChanged(!value),
+      padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
+      child: HabitTileRow(
+        icon: icon,
+        on: value,
+        title: title,
+        subtitle: subtitle,
+        trailing: Switch(
+          value: value,
+          onChanged: onChanged,
+          activeColor: AppConstants.textDark,
+          activeTrackColor: AppConstants.primaryAccent,
+        ),
+      ),
+    ),
+  );
+
+  static const _divider = Padding(
+    padding: EdgeInsets.symmetric(vertical: 14),
+    child: Divider(height: 1, color: AppConstants.borderColor),
   );
 
   @override
   Widget build(BuildContext context) {
     final h = widget.habit;
     final now = DateTime.now();
+    var i = 0; // stagger index
+    Widget fade(Widget w) => FadeSlideIn(index: i++, child: w);
+
     return Scaffold(
       appBar: AppBar(title: Text(h == null ? 'NEW HABIT' : 'EDIT HABIT')),
       body: SafeArea(
         child: Form(
           key: _form,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
             children: [
               if (h != null) ...[
-                Row(
-                  children: [
-                    _Stat(
-                      'Current streak',
-                      '${h.currentStreak(now)}',
-                      Icons.local_fire_department_rounded,
-                    ),
-                    const SizedBox(width: 12),
-                    _Stat(
-                      'Best streak',
-                      '${h.longestStreak}',
-                      Icons.emoji_events_rounded,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                HabitMonthCalendar(habit: h),
-                const SizedBox(height: 24),
-              ],
-              TextFormField(
-                controller: _name,
-                decoration: _dec('Habit name'),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Enter a name' : null,
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                tileColor: AppConstants.cardColor,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                title: const Text('Start time'),
-                trailing: Text(
-                  _time.format(context),
-                  style: const TextStyle(
-                    color: AppConstants.primaryAccent,
-                    fontWeight: FontWeight.w700,
+                fade(const HabitSectionLabel('PROGRESS')),
+                fade(
+                  Row(
+                    children: [
+                      _Stat(
+                        'Streak',
+                        h.currentStreak(now),
+                        Icons.local_fire_department_rounded,
+                      ),
+                      const SizedBox(width: 12),
+                      _Stat(
+                        'Best',
+                        h.longestStreak,
+                        Icons.emoji_events_rounded,
+                      ),
+                      const SizedBox(width: 12),
+                      _Stat(
+                        'Days done',
+                        h.completedDays.length,
+                        Icons.check_circle_rounded,
+                        of: h.targetDays,
+                      ),
+                    ],
                   ),
                 ),
-                onTap: () async {
-                  final t = await showTimePicker(
-                    context: context,
-                    initialTime: _time,
-                  );
-                  if (t != null) setState(() => _time = t);
-                },
+                const SizedBox(height: 12),
+                fade(
+                  HabitCardBox(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                    child: HabitMonthCalendar(habit: h),
+                  ),
+                ),
+              ],
+              fade(const HabitSectionLabel('DETAILS')),
+              fade(
+                HabitCardBox(
+                  child: Column(
+                    children: [
+                      TextFormField(
+                        controller: _name,
+                        textCapitalization: TextCapitalization.sentences,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppConstants.textPrimary,
+                        ),
+                        decoration: _inline(hint: 'Habit name, e.g. Yoga'),
+                        validator: (v) => v == null || v.trim().isEmpty
+                            ? 'Enter a name'
+                            : null,
+                      ),
+                      _divider,
+                      Pressable(
+                        onTap: () async {
+                          final t = await showTimePicker(
+                            context: context,
+                            initialTime: _time,
+                          );
+                          if (t != null) setState(() => _time = t);
+                        },
+                        child: HabitTileRow(
+                          icon: Icons.schedule_rounded,
+                          title: 'Start time',
+                          trailing: HabitPill(
+                            _time.format(context),
+                            color: AppConstants.primaryAccent,
+                          ),
+                        ),
+                      ),
+                      _divider,
+                      _numberRow(
+                        Icons.hourglass_bottom_rounded,
+                        'Focus session',
+                        _duration,
+                        ' min',
+                        (v) => _intIn(v, 1, 240),
+                      ),
+                      _divider,
+                      _numberRow(
+                        Icons.flag_rounded,
+                        'Challenge',
+                        _days,
+                        ' days',
+                        (v) => _intIn(v, 1, 365),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _duration,
-                keyboardType: TextInputType.number,
-                decoration: _dec('Focus session (minutes)'),
-                validator: (v) => _intIn(v, 1, 240),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _days,
-                keyboardType: TextInputType.number,
-                decoration: _dec('Challenge length (days)'),
-                validator: (v) => _intIn(v, 1, 365),
-              ),
-              SwitchListTile(
-                value: _autoStart,
-                onChanged: (v) => setState(() => _autoStart = v),
-                title: const Text('Auto-start focus session'),
-                subtitle: const Text(
+              fade(const HabitSectionLabel('SESSION')),
+              fade(
+                _toggle(
+                  Icons.play_circle_rounded,
+                  'Auto-start session',
                   'Open Blockit and start the session at the start time',
+                  _autoStart,
+                  (v) => setState(() => _autoStart = v),
                 ),
-                activeColor: AppConstants.primaryAccent,
               ),
-              const SizedBox(height: 16),
-              SwitchListTile(
-                value: _lock,
-                onChanged: (v) => setState(() => _lock = v),
-                title: const Text('Lock phone during session'),
-                subtitle: const Text(
+              fade(
+                _toggle(
+                  Icons.lock_rounded,
+                  'Lock phone',
                   'Off = soft timer, other apps stay usable',
+                  _lock,
+                  (v) => setState(() => _lock = v),
                 ),
-                activeColor: AppConstants.primaryAccent,
               ),
-              SwitchListTile(
-                value: _reels,
-                onChanged: (v) => setState(() => _reels = v),
-                title: const Text('Block Instagram Reels'),
-                subtitle: const Text('Only while this habit session runs'),
-                activeColor: AppConstants.primaryAccent,
-              ),
-              FilledButton(
-                onPressed: _save,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                  foregroundColor: AppConstants.textDark,
+              fade(
+                _toggle(
+                  Icons.video_library_rounded,
+                  'Block Reels',
+                  'Instagram Reels, only during this session',
+                  _reels,
+                  (v) => setState(() => _reels = v),
                 ),
-                child: Text(h == null ? 'Create habit' : 'Save changes'),
+              ),
+              const SizedBox(height: 12),
+              fade(
+                Pressable(
+                  onTap: _save,
+                  child: Container(
+                    height: 56,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppConstants.primaryAccent,
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                    child: Text(
+                      h == null ? 'Create habit' : 'Save changes',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppConstants.textDark,
+                      ),
+                    ),
+                  ),
+                ),
               ),
               if (h != null) ...[
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _delete,
-                  icon: const Icon(Icons.delete_outline_rounded),
-                  label: const Text('Delete habit'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(56),
-                    foregroundColor: Colors.redAccent,
+                const SizedBox(height: 8),
+                fade(
+                  TextButton.icon(
+                    onPressed: _delete,
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    label: const Text('Delete habit'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      foregroundColor: Colors.redAccent,
+                    ),
                   ),
                 ),
               ],
@@ -261,32 +382,60 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
 
 class _Stat extends StatelessWidget {
   final String label;
-  final String value;
+  final int value;
   final IconData icon;
-  const _Stat(this.label, this.value, this.icon);
+  final int? of;
+  const _Stat(this.label, this.value, this.icon, {this.of});
 
   @override
   Widget build(BuildContext context) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppConstants.cardColor,
-        borderRadius: BorderRadius.circular(20),
-      ),
+    child: HabitCardBox(
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppConstants.primaryAccent),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w800,
-              color: AppConstants.textPrimary,
-            ),
+          Icon(icon, size: 22, color: AppConstants.primaryAccent),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              CountUp(
+                value: value,
+                builder: (v) => Text(
+                  '$v',
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                    color: AppConstants.textPrimary,
+                    height: 1,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              if (of != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2, left: 2),
+                  child: Text(
+                    '/$of',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppConstants.textMuted,
+                    ),
+                  ),
+                ),
+            ],
           ),
+          const SizedBox(height: 6),
           Text(
-            label,
-            style: const TextStyle(color: AppConstants.textMuted, fontSize: 12),
+            label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: AppConstants.textMuted,
+              letterSpacing: 1.5,
+            ),
           ),
         ],
       ),

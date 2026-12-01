@@ -48,6 +48,7 @@ class _HabitMonthCalendarState extends State<HabitMonthCalendar> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: AppConstants.textPrimary,
+                  fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -71,7 +72,9 @@ class _HabitMonthCalendarState extends State<HabitMonthCalendar> {
                     d,
                     style: const TextStyle(
                       color: AppConstants.textMuted,
-                      fontSize: 12,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
                     ),
                   ),
                 ),
@@ -101,7 +104,9 @@ class _HabitMonthCalendarState extends State<HabitMonthCalendar> {
                       color: done
                           ? AppConstants.successGreen
                           : missed
-                          ? Colors.redAccent.withOpacity(0.55)
+                          ? Colors.redAccent.withOpacity(0.5)
+                          : date == today
+                          ? AppConstants.primaryAccent.withOpacity(0.15)
                           : null,
                       shape: BoxShape.circle,
                       border: date == today
@@ -114,6 +119,10 @@ class _HabitMonthCalendarState extends State<HabitMonthCalendar> {
                     child: Text(
                       '$d',
                       style: TextStyle(
+                        fontWeight: date == today || done
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                         color: done || missed
                             ? Colors.white
                             : inRange
