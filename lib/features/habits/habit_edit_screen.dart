@@ -26,7 +26,7 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
     hour: widget.habit?.startHour ?? 9,
     minute: widget.habit?.startMinute ?? 0,
   );
-  late bool _reminder = widget.habit?.reminderEnabled ?? true;
+  late bool _autoStart = widget.habit?.autoStart ?? true;
   late bool _lock = widget.habit?.lockEnabled ?? true;
   late bool _reels = widget.habit?.blockReels ?? false;
 
@@ -75,7 +75,7 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
           durationMinutes: duration,
           startDate: Habit.dateOnly(DateTime.now()),
           targetDays: int.parse(_days.text),
-          reminderEnabled: _reminder,
+          autoStart: _autoStart,
           lockEnabled: _lock,
           blockReels: _reels,
         ),
@@ -88,7 +88,7 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
           startMinute: _time.minute,
           durationMinutes: duration,
           targetDays: int.parse(_days.text),
-          reminderEnabled: _reminder,
+          autoStart: _autoStart,
           lockEnabled: _lock,
           blockReels: _reels,
         ),
@@ -206,11 +206,11 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
                 validator: (v) => _intIn(v, 1, 365),
               ),
               SwitchListTile(
-                value: _reminder,
-                onChanged: (v) => setState(() => _reminder = v),
-                title: const Text('Remind me & auto-start'),
+                value: _autoStart,
+                onChanged: (v) => setState(() => _autoStart = v),
+                title: const Text('Auto-start focus session'),
                 subtitle: const Text(
-                  'Alarm opens Blockit when the window starts',
+                  'Open Blockit and start the session at the start time',
                 ),
                 activeColor: AppConstants.primaryAccent,
               ),

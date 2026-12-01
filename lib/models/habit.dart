@@ -8,7 +8,7 @@ class Habit {
   final int durationMinutes;
   final DateTime startDate; // date-only
   final int targetDays;
-  final bool reminderEnabled;
+  final bool autoStart; // alarm opens Blockit and starts the session; notifications are always on
   final bool lockEnabled; // false = soft timer, no app-blocking lock
   final bool
   blockReels; // turn the Instagram Reels blocker on during the session
@@ -23,7 +23,7 @@ class Habit {
     required this.durationMinutes,
     required this.startDate,
     required this.targetDays,
-    this.reminderEnabled = true,
+    this.autoStart = true,
     this.lockEnabled = true,
     this.blockReels = false,
     Set<String>? completedDays,
@@ -101,7 +101,7 @@ class Habit {
     int? startMinute,
     int? durationMinutes,
     int? targetDays,
-    bool? reminderEnabled,
+    bool? autoStart,
     bool? lockEnabled,
     bool? blockReels,
     Set<String>? completedDays,
@@ -114,7 +114,7 @@ class Habit {
     durationMinutes: durationMinutes ?? this.durationMinutes,
     startDate: startDate,
     targetDays: targetDays ?? this.targetDays,
-    reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+    autoStart: autoStart ?? this.autoStart,
     lockEnabled: lockEnabled ?? this.lockEnabled,
     blockReels: blockReels ?? this.blockReels,
     completedDays: completedDays ?? this.completedDays,
@@ -129,7 +129,7 @@ class Habit {
     'durationMinutes': durationMinutes,
     'startDate': dayKey(startDate),
     'targetDays': targetDays,
-    'reminderEnabled': reminderEnabled,
+    'autoStart': autoStart,
     'lockEnabled': lockEnabled,
     'blockReels': blockReels,
     'completedDays': completedDays.toList(),
@@ -144,7 +144,8 @@ class Habit {
     durationMinutes: j['durationMinutes'],
     startDate: DateTime.parse(j['startDate']),
     targetDays: j['targetDays'] ?? 30,
-    reminderEnabled: j['reminderEnabled'] ?? true,
+    // Older saves only have reminderEnabled, which also gated auto-start.
+    autoStart: j['autoStart'] ?? j['reminderEnabled'] ?? true,
     lockEnabled: j['lockEnabled'] ?? true,
     blockReels: j['blockReels'] ?? false,
     completedDays: Set<String>.from(j['completedDays'] ?? const []),

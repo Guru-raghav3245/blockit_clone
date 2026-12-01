@@ -39,6 +39,9 @@ object HabitAlarms {
         return null
     }
 
+    /** Older saves only have reminderEnabled, which also gated auto-start. */
+    fun autoStart(h: JSONObject) = h.optBoolean("autoStart", h.optBoolean("reminderEnabled", true))
+
     fun doneToday(h: JSONObject): Boolean {
         val k = dayKey(Calendar.getInstance())
         fun has(f: String) = (0 until h.getJSONArray(f).length()).any { h.getJSONArray(f).getString(it) == k }
@@ -87,7 +90,7 @@ object HabitAlarms {
             val h = a.getJSONObject(i)
             val id = h.getString("id"); val name = h.getString("name")
             cancel(c, id)
-            if (!h.optBoolean("reminderEnabled", true) || archived(h)) continue
+            if (archived(h)) continue
             val start = nextStart(h).timeInMillis
             val show = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             try {
