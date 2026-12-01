@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/utils/duration_format.dart';
 import '../../providers/stats_provider.dart';
 import '../../models/freedom_session.dart';
 import '../../models/reels_free_time_record.dart';
@@ -328,15 +329,11 @@ class _StatsScreenState extends State<StatsScreen> {
       0,
       (sum, s) => sum + s.durationMinutes,
     );
-    final totalHours = (totalCleanMinutes / 60).floor();
-    final remainingMins = totalCleanMinutes % 60;
 
     final totalReelsFreeMins = stats.reelsFreeRecords.fold<int>(
       0,
       (sum, r) => sum + r.durationMinutes,
     );
-    final reelsHours = (totalReelsFreeMins / 60).floor();
-    final reelsMins = totalReelsFreeMins % 60;
 
     if (MediaQuery.of(context).orientation == Orientation.landscape) {
       Widget stat(
@@ -378,34 +375,18 @@ class _StatsScreenState extends State<StatsScreen> {
         );
       }
 
-      List<Widget> hm(int h, int m, Color color) {
-        final big = TextStyle(
+      List<Widget> hm(int minutes, Color color) => _durationCountUp(
+        minutes,
+        TextStyle(
           fontSize: 56,
           fontWeight: FontWeight.w900,
           color: color,
           height: 1,
           fontFeatures: const [FontFeature.tabularFigures()],
-        );
-        final unit = TextStyle(fontSize: 20, color: color.withOpacity(0.7));
-        return [
-          CountUp(
-            value: h,
-            builder: (v) => Text('$v', style: big),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6, left: 2, right: 8),
-            child: Text('h', style: unit),
-          ),
-          CountUp(
-            value: m,
-            builder: (v) => Text('$v', style: big),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6, left: 2),
-            child: Text('m', style: unit),
-          ),
-        ];
-      }
+        ),
+        TextStyle(fontSize: 20, color: color.withOpacity(0.7)),
+        6,
+      );
 
       return Padding(
         padding: const EdgeInsets.fromLTRB(0, 8, 16, 12),
@@ -416,14 +397,14 @@ class _StatsScreenState extends State<StatsScreen> {
               Icons.lock_clock_rounded,
               AppConstants.primaryAccent,
               'TIME RECLAIMED (PHONE LOCK)',
-              hm(totalHours, remainingMins, AppConstants.primaryAccent),
+              hm(totalCleanMinutes, AppConstants.primaryAccent),
             ),
             const SizedBox(width: 12),
             stat(
               Icons.video_library_rounded,
               Colors.white,
               'REELS-FREE INSTAGRAM TIME',
-              hm(reelsHours, reelsMins, Colors.white),
+              hm(totalReelsFreeMins, Colors.white),
             ),
             const SizedBox(width: 12),
             stat(
@@ -479,54 +460,18 @@ class _StatsScreenState extends State<StatsScreen> {
               const SizedBox(height: 8),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  CountUp(
-                    value: totalHours,
-                    builder: (v) => Text(
-                      '$v',
-                      style: const TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w900,
-                        color: AppConstants.primaryAccent,
-                        height: 1,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
+                children: _durationCountUp(
+                  totalCleanMinutes,
+                  const TextStyle(
+                    fontSize: 36,
+                    fontWeight: FontWeight.w900,
+                    color: AppConstants.primaryAccent,
+                    height: 1,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 4, left: 2, right: 6),
-                    child: Text(
-                      'h',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: AppConstants.primaryAccent,
-                      ),
-                    ),
-                  ),
-                  CountUp(
-                    value: remainingMins,
-                    builder: (v) => Text(
-                      '$v',
-                      style: const TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w900,
-                        color: AppConstants.primaryAccent,
-                        height: 1,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 4, left: 2),
-                    child: Text(
-                      'm',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: AppConstants.primaryAccent,
-                      ),
-                    ),
-                  ),
-                ],
+                  const TextStyle(fontSize: 16, color: AppConstants.primaryAccent),
+                  4,
+                ),
               ),
             ],
           ),
@@ -550,48 +495,18 @@ class _StatsScreenState extends State<StatsScreen> {
               const SizedBox(height: 8),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  CountUp(
-                    value: reelsHours,
-                    builder: (v) => Text(
-                      '$v',
-                      style: const TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        height: 1,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
+                children: _durationCountUp(
+                  totalReelsFreeMins,
+                  const TextStyle(
+                    fontSize: 36,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    height: 1,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 4, left: 2, right: 6),
-                    child: Text(
-                      'h',
-                      style: TextStyle(fontSize: 16, color: Colors.white70),
-                    ),
-                  ),
-                  CountUp(
-                    value: reelsMins,
-                    builder: (v) => Text(
-                      '$v',
-                      style: const TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        height: 1,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 4, left: 2),
-                    child: Text(
-                      'm',
-                      style: TextStyle(fontSize: 16, color: Colors.white70),
-                    ),
-                  ),
-                ],
+                  const TextStyle(fontSize: 16, color: Colors.white70),
+                  4,
+                ),
               ),
             ],
           ),
@@ -819,8 +734,8 @@ class _StatsScreenState extends State<StatsScreen> {
                   Center(
                     child: Text(
                       _touchedBarIndex != null
-                          ? '${chartData[_touchedBarIndex!].value.toInt()} mins'
-                          : '${chartData.map((e) => e.value).fold(0.0, (a, b) => a + b).toInt()} total mins',
+                          ? formatDuration(chartData[_touchedBarIndex!].value.toInt())
+                          : '${formatDuration(chartData.map((e) => e.value).fold(0.0, (a, b) => a + b).toInt())} total',
                       style: TextStyle(
                         fontSize: 14,
                         color: _touchedBarIndex != null
@@ -896,7 +811,7 @@ class _StatsScreenState extends State<StatsScreen> {
             ),
           ),
           Text(
-            "${(activeSumMinutes / 60).floor()}h ${activeSumMinutes % 60}m",
+            formatDuration(activeSumMinutes),
             style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w900,
@@ -942,7 +857,7 @@ class _StatsScreenState extends State<StatsScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          "${(activeSumMinutes / 60).floor()}h ${activeSumMinutes % 60}m",
+                          formatDuration(activeSumMinutes),
                           style: const TextStyle(
                             fontSize: 30,
                             fontWeight: FontWeight.w900,
@@ -1105,7 +1020,7 @@ class _StatsScreenState extends State<StatsScreen> {
                     const SizedBox(height: 16),
                     stat(
                       'FOCUSED',
-                      '${statsProvider.totalMinutes ~/ 60}h ${statsProvider.totalMinutes % 60}m',
+                      formatDuration(statsProvider.totalMinutes),
                     ),
                     const SizedBox(height: 16),
                     stat('PARACHUTES', '${statsProvider.parachutesUsed}'),
@@ -1151,6 +1066,26 @@ class _StatsScreenState extends State<StatsScreen> {
       ],
     );
   }
+}
+
+/// Big animated duration: counts minutes up to "45m", or hours in tenths up to "1.5h".
+List<Widget> _durationCountUp(
+  int minutes,
+  TextStyle big,
+  TextStyle unit,
+  double unitBottom,
+) {
+  final hours = minutes >= 60;
+  return [
+    CountUp(
+      value: hours ? hourTenths(minutes) : minutes,
+      builder: (v) => Text(hours ? tenthsLabel(v) : '$v', style: big),
+    ),
+    Padding(
+      padding: EdgeInsets.only(bottom: unitBottom, left: 2),
+      child: Text(hours ? 'h' : 'm', style: unit),
+    ),
+  ];
 }
 
 class _SectionCard extends StatelessWidget {
@@ -1245,7 +1180,7 @@ class _ChartBar extends StatelessWidget {
                 duration: const Duration(milliseconds: 200),
                 opacity: isTouched ? 1.0 : 0.0,
                 child: Text(
-                  '$value',
+                  formatDuration(value),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,

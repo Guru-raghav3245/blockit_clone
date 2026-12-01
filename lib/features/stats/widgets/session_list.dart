@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '/core/constants/app_constants.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/duration_format.dart';
 import '/core/widgets/motion.dart';
 import '/models/freedom_session.dart';
 
@@ -38,7 +39,9 @@ class SessionList extends StatelessWidget {
                   ),
                   child: Center(
                     child: Text(
-                      '${session.durationMinutes}',
+                      session.durationMinutes < 60
+                          ? '${session.durationMinutes}'
+                          : formatDuration(session.durationMinutes),
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
@@ -54,7 +57,7 @@ class SessionList extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${session.durationMinutes} minutes',
+                        formatDurationLong(session.durationMinutes),
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
