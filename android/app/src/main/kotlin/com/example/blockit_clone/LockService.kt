@@ -18,7 +18,7 @@ class LockService : Service() {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(this, "blockit_lock")
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_w_timer)
             .setContentTitle("Focus session active")
             .setContentText("Tap to return to Blockit")
             .setContentIntent(open)

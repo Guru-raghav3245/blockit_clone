@@ -52,13 +52,13 @@ class HabitAlarmReceiver : BroadcastReceiver() {
         nm.createNotificationChannel(
             NotificationChannel("blockit_habits", "Habit reminders", NotificationManager.IMPORTANCE_HIGH))
         val n = Notification.Builder(context, "blockit_habits")
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_w_timer)
             .setContentTitle(title).setContentText(text)
             .setContentIntent(tap).setAutoCancel(true)
             // Done is only valid until the window closes, so the notification goes away then.
             .setTimeoutAfter((end - System.currentTimeMillis()).coerceAtLeast(1))
             .addAction(Notification.Action.Builder(
-                android.graphics.drawable.Icon.createWithResource(context, R.mipmap.ic_launcher), "Done",
+                android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_w_timer), "Done",
                 PendingIntent.getBroadcast(context, id.hashCode(),
                     Intent(context, HabitAlarmReceiver::class.java).setAction(ACTION_DONE).putExtra("id", id).putExtra("day", day),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
