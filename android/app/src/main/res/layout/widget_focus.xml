@@ -23,7 +23,7 @@
                 android:orientation="horizontal" android:gravity="center|bottom">
                 <TextView android:id="@+id/txt_widget_duration" android:layout_width="wrap_content"
                     android:layout_height="wrap_content" android:textSize="40sp" android:textStyle="bold"
-                    android:textColor="#EED2C2" android:includeFontPadding="false" android:fontFeatureSettings="tnum" />
+                    android:textColor="#EED2C2" android:includeFontPadding="false" android:fontFeatureSettings="tnum" android:maxLines="1" />
                 <TextView android:id="@+id/txt_widget_unit" android:layout_width="wrap_content"
                     android:layout_height="wrap_content" android:layout_marginStart="3dp" android:layout_marginBottom="5dp"
                     android:textSize="13sp" android:textColor="#B3EED2C2" />

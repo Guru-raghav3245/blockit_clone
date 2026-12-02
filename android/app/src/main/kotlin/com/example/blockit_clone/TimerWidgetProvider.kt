@@ -59,6 +59,8 @@ class TimerWidgetProvider : HomeWidgetProvider() {
                 }
                 v.setTextViewText(R.id.txt_widget_duration, num)
                 v.setTextViewText(R.id.txt_widget_unit, unit)
+                v.setTextViewTextSize(R.id.txt_widget_duration, android.util.TypedValue.COMPLEX_UNIT_SP,
+                    if (num.contains(':')) 26f else 40f) // H:MM is wider than the 2x2 slot at 40sp
                 if (!small) {
                     val today = Widgets.focusMinutesToday(c)
                     v.setTextViewText(R.id.focus_today, if (today > 0) "${Widgets.formatMinutes(today)} today" else "")
