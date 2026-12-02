@@ -604,25 +604,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _buildNavItem(int index, IconData icon) {
     final isSelected = _currentIndex == index;
-    return Pressable(
-      onTap: () {
-        if (_currentIndex != index) Haptics.selection();
-        setState(() {
-          _currentIndex = index;
-          if (index == 1) _isMainNavExpandedInStats = false;
-        });
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: isSelected ? _accentColor : Colors.transparent,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          icon,
-          color: isSelected ? AppConstants.textDark : AppConstants.textMuted,
-          size: 26,
+    const names = {0: 'Timer', 1: 'Stats', 2: 'Settings', 3: 'Habits'};
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: names[index],
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: () {
+          if (_currentIndex != index) Haptics.selection();
+          setState(() {
+            _currentIndex = index;
+            if (index == 1) _isMainNavExpandedInStats = false;
+          });
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: isSelected ? _accentColor : Colors.transparent,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            color: isSelected ? AppConstants.textDark : AppConstants.textMuted,
+            size: 26,
+          ),
         ),
       ),
     );
@@ -641,14 +648,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: isLandscape
                 ? _buildLandscapeLayout(minutes)
-                : _buildPortraitLayout(minutes),
+                : _buildPortraitLayout(context, minutes),
           );
         },
       ),
     );
   }
 
-  Widget _buildPortraitLayout(int minutes) {
+  Widget _buildPortraitLayout(BuildContext context, int minutes) {
     return Column(
       children: [
         const SizedBox(height: 10),
@@ -666,7 +673,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
-        const SizedBox(height: 90),
+        // Keep the content clear of the floating nav (and the system gesture bar).
+        SizedBox(height: 80 + MediaQuery.of(context).viewPadding.bottom),
       ],
     );
   }
