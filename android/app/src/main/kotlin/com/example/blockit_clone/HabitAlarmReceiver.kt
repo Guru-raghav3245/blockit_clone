@@ -35,6 +35,12 @@ class HabitAlarmReceiver : BroadcastReceiver() {
         val end = HabitAlarms.windowEnd(h, day)
         if (kind == HabitAlarms.NUDGE && (HabitAlarms.doneOn(h, day) ||
                 BlockitAccessibilityService.isGeneralBlockingEnabled || System.currentTimeMillis() >= end)) return
+        if (System.currentTimeMillis() >= end) {
+            // Late alarm (device was off/dozing): the window is over, so don't pop the app open.
+            HabitAlarms.scheduleAll(context)
+            Widgets.refreshAll(context)
+            return
+        }
         val autoLaunch = kind == HabitAlarms.START && HabitAlarms.autoStart(h)
 
         val open = Intent(context, MainActivity::class.java).addFlags(
@@ -58,7 +64,7 @@ class HabitAlarmReceiver : BroadcastReceiver() {
             // Done is only valid until the window closes, so the notification goes away then.
             .setTimeoutAfter((end - System.currentTimeMillis()).coerceAtLeast(1))
             .addAction(Notification.Action.Builder(
-                android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_w_timer), "Done",
+                android.graphics.drawable.Icon.createWithResource(context, R.mipmap.ic_launcher), "Done",
                 PendingIntent.getBroadcast(context, id.hashCode(),
                     Intent(context, HabitAlarmReceiver::class.java).setAction(ACTION_DONE).putExtra("id", id).putExtra("day", day),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
