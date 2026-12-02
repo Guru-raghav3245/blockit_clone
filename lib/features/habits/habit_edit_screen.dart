@@ -46,7 +46,18 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
   }
 
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
+    if (!_form.currentState!.validate()) {
+      // The fields only show a red outline, so say what is wrong.
+      final msg = _name.text.trim().isEmpty
+          ? 'Enter a habit name'
+          : _intIn(_duration.text, 1, 240) != null
+          ? 'Focus session must be 1–240 minutes'
+          : 'Challenge must be 1–365 days';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), backgroundColor: Colors.redAccent),
+      );
+      return;
+    }
     final provider = context.read<HabitProvider>();
     final duration = int.parse(_duration.text);
     final start = _time.hour * 60 + _time.minute;
