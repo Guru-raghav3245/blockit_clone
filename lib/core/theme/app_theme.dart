@@ -15,6 +15,17 @@ class AppTheme {
       onBackground: AppConstants.textPrimary,
     ),
     scaffoldBackgroundColor: AppConstants.backgroundColor,
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: AppConstants.cardColor,
+      hourMinuteColor: AppConstants.borderColor,
+      hourMinuteTextColor: AppConstants.textPrimary,
+      dayPeriodColor: AppConstants.borderColor,
+      dayPeriodTextColor: AppConstants.textPrimary,
+      dialBackgroundColor: AppConstants.borderColor,
+      dialHandColor: AppConstants.primaryAccent,
+      dialTextColor: AppConstants.textPrimary,
+      entryModeIconColor: AppConstants.textMuted,
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: AppConstants.backgroundColor,
       foregroundColor: AppConstants.textPrimary,
