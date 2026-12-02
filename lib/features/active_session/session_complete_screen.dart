@@ -17,9 +17,11 @@ class SessionCompleteScreen extends StatelessWidget {
     final today = DateTime.now();
     int todayMinutes = 0;
     for (var s in statsProvider.sessions) {
-      if (s.startTime.year == today.year &&
-          s.startTime.month == today.month &&
-          s.startTime.day == today.day) {
+      // Count by end time so a session running past midnight still counts today.
+      final end = s.startTime.add(Duration(minutes: s.durationMinutes));
+      if (end.year == today.year &&
+          end.month == today.month &&
+          end.day == today.day) {
         todayMinutes += s.durationMinutes;
       }
     }
