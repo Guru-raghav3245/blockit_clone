@@ -44,7 +44,8 @@ class HabitProvider extends ChangeNotifier {
   Habit? dueHabit(DateTime now) {
     for (final h in active) {
       final d = h.dayOf(now);
-      if (h.isActiveAt(now) && !h.isCompletedOn(d) && !h.isFailedOn(d)) return h;
+      if (h.isActiveAt(now) && !h.isCompletedOn(d) && !h.isFailedOn(d))
+        return h;
     }
     return null;
   }
@@ -105,6 +106,22 @@ class HabitProvider extends ChangeNotifier {
         else
           _withDay(h, Habit.dayKey(h.dayOf(startedAt)), done),
     ]);
+  }
+
+  /// In-app tick/untick for the habit's current day (same day the widget's Done button marks).
+  Future<void> toggleDone(String id, DateTime now) => _commit([
+    for (final h in habits)
+      if (h.id != id) h else _toggled(h, Habit.dayKey(h.dayOf(now))),
+  ]);
+
+  static Habit _toggled(Habit h, String key) {
+    final wasDone = h.completedDays.contains(key);
+    return h.copyWith(
+      completedDays: wasDone
+          ? (h.completedDays.toSet()..remove(key))
+          : {...h.completedDays, key},
+      failedDays: wasDone ? null : (h.failedDays.toSet()..remove(key)),
+    );
   }
 
   static Habit _withDay(Habit h, String key, bool done) => h.copyWith(

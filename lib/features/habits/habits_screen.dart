@@ -278,18 +278,39 @@ class _HabitCard extends StatelessWidget {
               on: !archived,
               title: habit.name,
               subtitle: '${_fmtTime(habit)} · ${habit.durationMinutes} min',
-              trailing: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  HabitPill(
-                    '${habit.currentStreak(now)}',
-                    color: AppConstants.primaryAccent,
-                    icon: Icons.local_fire_department_rounded,
+                  if (!archived && (done || !failed))
+                    IconButton(
+                      tooltip: done ? 'Mark not done' : 'Mark done',
+                      icon: Icon(
+                        done
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        color: done
+                            ? AppConstants.successGreen
+                            : AppConstants.textMuted,
+                      ),
+                      onPressed: () => context.read<HabitProvider>().toggleDone(
+                        habit.id,
+                        DateTime.now(),
+                      ),
+                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      HabitPill(
+                        '${habit.currentStreak(now)}',
+                        color: AppConstants.primaryAccent,
+                        icon: Icons.local_fire_department_rounded,
+                      ),
+                      if (status != null) ...[
+                        const SizedBox(height: 6),
+                        HabitPill(status, color: color),
+                      ],
+                    ],
                   ),
-                  if (status != null) ...[
-                    const SizedBox(height: 6),
-                    HabitPill(status, color: color),
-                  ],
                 ],
               ),
             ),
